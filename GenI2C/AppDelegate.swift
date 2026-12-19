@@ -575,8 +575,10 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
         verbose(text: "Start func : Analysis2()")
         if Choice == 0 {
             InterruptEnabled = true
+            PollingEnabled = false
         } else if Choice == 1 {
             PollingEnabled = true
+            InterruptEnabled = false
         } else {
             
         }
@@ -967,7 +969,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
                 iasl(path: path)
             }
         }
-        RenameLabel.string += "++++++++++++++++++++++++++++++++++++++\n\n"
+        RenameLabel.string = "++++++++++++++++++++++++++++++++++++++\n\n"
         if InterruptEnabled || PollingEnabled {
             RenameLabel.string += "    Add Rename EFI/Clover/config.plist\n"
             RenameLabel.string += "    Find _CRS:          5F 43 52 53\n"
@@ -984,10 +986,10 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
                 RenameLabel.string += "    Replace XSTP:       58 53 54 50 08\n\n"
             } else if ExUSTP == false && ExSSCN && ExFMCN == false && CPUChoice == 1 && BlockI2C == false {
                 RenameLabel.string += "    Find SSCN:          53 53 43 4E\n"
-                RenameLabel.string += "    Replace XSCN:       58 53 43 4E\n"
+                RenameLabel.string += "    Replace XSCN:       58 53 43 4E\n\n"
             }
             if PollingEnabled {
-                RenameLabel.string += "\n    [VoodooI2C Polling Mode Options]\n"
+                RenameLabel.string += "    [VoodooI2C Polling Mode Options]\n"
                 RenameLabel.string += "    - Boot-arg (NVRAM -> boot-args): -vi2c-force-polling\n"
                 RenameLabel.string += "    - Or DeviceProperties (I2C\(scope) PCI path): force-polling = <01000000> (Data)\n\n"
             }
@@ -998,7 +1000,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
             RenameLabel.string += "    Target Bridge \(BlockBus): \(HexBlockBus)\n\n"
         }
         RenameLabel.string += "Please use the Rename(s) above in the given order\n\n"
-        RenameLabel.string += "++++++++++++++++++++++++++++++++++++++"
+        RenameLabel.string += "++++++++++++++++++++++++++++++++++++++\n\n"
         GenReadme(Rename: RenameLabel.string)
     }
     
