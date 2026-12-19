@@ -986,6 +986,11 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
                 RenameLabel.string += "    Find SSCN:          53 53 43 4E\n"
                 RenameLabel.string += "    Replace XSCN:       58 53 43 4E\n"
             }
+            if PollingEnabled {
+                RenameLabel.string += "\n    [VoodooI2C Polling Mode Options]\n"
+                RenameLabel.string += "    - Boot-arg (NVRAM -> boot-args): -vi2c-force-polling\n"
+                RenameLabel.string += "    - Or DeviceProperties (I2C\(scope) PCI path): force-polling = <01000000> (Data)\n\n"
+            }
         } else if BlockI2C {
             RenameLabel.string += "    Add Rename EFI/Clover/config.plist\n"
             RenameLabel.string += "    Find _STA:          5F 53 54 41\n"
