@@ -1008,9 +1008,9 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
                 }
                 RenameLabel.string += "    Add Rename EFI/OC/config.plist\n"
                 RenameLabel.string += "    Use ACPIRename to generate valid OpenCore ACPI patches:\n"
-                RenameLabel.string += "    https://github.com"
+                RenameLabel.string += "    https://github.com/corpnewt/ACPIRename"
                 if PollingEnabled {
-                    RenameLabel.string += "    [VoodooI2C Polling Mode Options]\n"
+                    RenameLabel.string += "    VoodooI2C Polling Mode Options\n"
                     RenameLabel.string += "    - Boot-arg (NVRAM -> boot-args): -vi2c-force-polling\n"
                     RenameLabel.string += "    - Or DeviceProperties (I2C\(scope) PCI path): force-polling = <01000000> (Data)\n\n"
                 }
