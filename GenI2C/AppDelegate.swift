@@ -700,8 +700,8 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
             GPI0SSDT[8] = #"    {"#
             GPI0SSDT[9] = #"        If (_OSI ("Darwin"))"#
             GPI0SSDT[10] = #"        {"#
-            GPI0SSDT[11] = #"            GPEN = One"#
-            GPI0SSDT[12] = #"            GPHD = Zero"#
+            GPI0SSDT[11] = #"            If (CondRefOf (GPEN)) { GPEN = One }"#
+            GPI0SSDT[12] = #"            If (CondRefOf (GPHD)) { GPHD = Zero }"#
             GPI0SSDT[13] = #"        }"#
             GPI0SSDT[14] = #"    }"#
             GPI0SSDT[15] = #"}"#
