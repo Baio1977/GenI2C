@@ -355,626 +355,675 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
     }
     
     func Analysis() {
-        print("Analysis()")
-        verbose(text: "Start func : Analysis()")
-        if MultiTPAD {
-            Code = [String](repeating: "", count: MultiTPADLineCount[MultiTPADUSRSelect] + 1)
-        } else {
-            Code = [String](repeating: "", count: total + 1)
-        }
-        line = 0
-        DSDTLine = ""
-        Paranthesesopen = ""
-        Paranthesesclose = ""
-        i = 0
-        while line < count - 1 {
-            DSDTLine = lines[line]
-            line += 1
-            if DSDTLine.contains(Device){
-                if (MultiTPAD && TargetTPAD == MultiTPADUSRSelect) || MultiTPAD == false {
-                    var spaceopen, spaceclose:Int
-                    Code[i] = DSDTLine
-                    i += 1
-                    Paranthesesopen = lines[line]
-                    line += 1
-                    Code[i] = Paranthesesopen
-                    i += 1
-                    spaceopen = Paranthesesopen.positionOf(sub: "{")
-                    repeat{
-                        Paranthesesclose = lines[line]
-                        line += 1
-                        spaceclose = Paranthesesclose.positionOf(sub: "}")
-                        Code[i] = Paranthesesclose
+            print("Analysis()")
+            verbose(text: "Start func : Analysis()")
+            if MultiTPAD {
+                Code = [String](repeating: "", count: MultiTPADLineCount[MultiTPADUSRSelect] + 1)
+            } else {
+                Code = [String](repeating: "", count: total + 1)
+            }
+            line = 0
+            DSDTLine = ""
+            Paranthesesopen = ""
+            Paranthesesclose = ""
+            i = 0
+            while line < count - 1 {
+                DSDTLine = lines[line]
+                line += 1
+                if DSDTLine.contains(Device){
+                    if (MultiTPAD && TargetTPAD == MultiTPADUSRSelect) || MultiTPAD == false {
+                        var spaceopen, spaceclose:Int
+                        Code[i] = DSDTLine
                         i += 1
-                    } while spaceopen != spaceclose
+                        Paranthesesopen = lines[line]
+                        line += 1
+                        Code[i] = Paranthesesopen
+                        i += 1
+                        spaceopen = Paranthesesopen.positionOf(sub: "{")
+                        repeat{
+                            Paranthesesclose = lines[line]
+                            line += 1
+                            spaceclose = Paranthesesclose.positionOf(sub: "}")
+                            Code[i] = Paranthesesclose
+                            i += 1
+                        } while spaceopen != spaceclose
+                    }
+                    TargetTPAD = TargetTPAD + 1
                 }
-                TargetTPAD = TargetTPAD + 1
             }
-        }
-        for i in 0...total {
-            if Code[i].contains("Method (_CRS,") {
-                var CRSStart, CRSEnd, CRSRangeScan:Int
-                CRSRangeScan = i + 1
-                CRSStart = Code[CRSRangeScan].positionOf(sub: "{") - 1
-                repeat {
-                    CRSEnd = Code[CRSRangeScan].positionOf(sub: "}") - 1
-                    CRSRangeScan += 1
-                } while CRSStart != CRSEnd
-                n = CRSRangeScan - i
-                CRSLocation = i
-                CRSInfo = [String](repeating: "", count: n + 1)
-                n = 0
-                for CRSInfoLine in i...(CRSRangeScan - 1) {
-                    CRSInfo[n] = Code[CRSInfoLine]
-                    n += 1
+            for i in 0...total {
+                if Code[i].contains("Method (_CRS,") {
+                    var CRSStart, CRSEnd, CRSRangeScan:Int
+                    CRSRangeScan = i + 1
+                    CRSStart = Code[CRSRangeScan].positionOf(sub: "{") - 1
+                    repeat {
+                        CRSEnd = Code[CRSRangeScan].positionOf(sub: "}") - 1
+                        CRSRangeScan += 1
+                    } while CRSStart != CRSEnd
+                    n = CRSRangeScan - i
+                    CRSLocation = i
+                    CRSInfo = [String](repeating: "", count: n + 1)
+                    n = 0
+                    for CRSInfoLine in i...(CRSRangeScan - 1) {
+                        CRSInfo[n] = Code[CRSInfoLine]
+                        n += 1
+                    }
+                } else if Code[i].contains("Method (XCRS,") {
+                    verbose(text: "\nRenamed _CRS detected!\nPlease use an error-corrected vanilla DSDT instead!\n")
+                    Pop_up(messageText: NSLocalizedString("Renamed _CRS detected!", comment: ""), informativeText: NSLocalizedString("Please use an error-corrected vanilla DSDT instead!", comment: ""))
+                    exit(0)
                 }
-            } else if Code[i].contains("Method (XCRS,") {
-                verbose(text: "\nRenamed _CRS detected!\nPlease use an error-corrected vanilla DSDT instead!\n")
-                Pop_up(messageText: NSLocalizedString("Renamed _CRS detected!", comment: ""), informativeText: NSLocalizedString("Please use an error-corrected vanilla DSDT instead!", comment: ""))
-                exit(0)
-            }
-            if Code[i].contains("GpioInt"){
-                if ExGPIO == true {
+                if Code[i].contains("GpioInt"){
+                    if ExGPIO == true {
+                        ExGPIO = true
+                        GPIONameLineFound = false
+                    }
+                    verbose(text: "Native GpioInt Found in \(TPAD) at line \(i)\n")
                     ExGPIO = true
-                    GPIONameLineFound = false
-                }
-                verbose(text: "Native GpioInt Found in \(TPAD) at line \(i)\n")
-                ExGPIO = true
-                GPIONAMELine = i
-                for GPIONAMELine in (1...GPIONAMELine).reversed(){
-                    if Code[GPIONAMELine].contains("Name (SBF") && GPIONameLineFound == false {
-                        let str = Code[GPIONAMELine]
-                        let index1 = str.index(str.startIndex, offsetBy: (Code[GPIONAMELine].positionOf(sub: "SBF")))
-                        let index2 = str.index(str.startIndex, offsetBy: (Code[GPIONAMELine].positionOf(sub: "SBF") + 4))
-                        GPIONAME = String(str[index1..<index2])
-                        GPIONameLineFound = true
+                    GPIONAMELine = i
+                    for GPIONAMELine in (1...GPIONAMELine).reversed(){
+                        if Code[GPIONAMELine].contains("Name (SBF") && GPIONameLineFound == false {
+                            let str = Code[GPIONAMELine]
+                            let index1 = str.index(str.startIndex, offsetBy: (Code[GPIONAMELine].positionOf(sub: "SBF")))
+                            let index2 = str.index(str.startIndex, offsetBy: (Code[GPIONAMELine].positionOf(sub: "SBF") + 4))
+                            GPIONAME = String(str[index1..<index2])
+                            GPIONameLineFound = true
+                        }
                     }
+                    GPIOPinLine = i + 4
+                    let index1 = Code[GPIOPinLine].index(Code[GPIOPinLine].startIndex, offsetBy: Code[GPIOPinLine].positionOf(sub: "0x"))
+                    let HEXPIN = String(Code[GPIOPinLine][index1..<Code[GPIOPinLine].endIndex])
+                    GPIOPIN = Int(strtoul(HEXPIN, nil, 16))
+                    verbose(text: "GPIO Pin \(GPIOPIN)\n")
                 }
-                GPIOPinLine = i + 4
-                let index1 = Code[GPIOPinLine].index(Code[GPIOPinLine].startIndex, offsetBy: Code[GPIOPinLine].positionOf(sub: "0x"))
-                let HEXPIN = String(Code[GPIOPinLine][index1..<Code[GPIOPinLine].endIndex])
-                GPIOPIN = Int(strtoul(HEXPIN, nil, 16))
-                verbose(text: "GPIO Pin \(GPIOPIN)\n")
-            }
-            if Code[i].contains("Interrupt (ResourceConsumer") {
-                if ExAPIC == true {
-                    APICNameLineFound = false
-                }
-                verbose(text: "Native APIC Found in \(TPAD) at line \(i + 1)\n")
-                ExAPIC = true
-                APICNameLine = i
-                for APICNameLine1 in (1...APICNameLine).reversed() {
-                    if Code[APICNameLine1].contains("Name (SBF") && APICNameLineFound == false {
-                        let index1 = Code[APICNameLine1].index(Code[APICNameLine1].startIndex, offsetBy: Code[APICNameLine1].positionOf(sub: "SBF"))
-                        let index2 = Code[APICNameLine1].index(Code[APICNameLine1].startIndex, offsetBy: Code[APICNameLine1].positionOf(sub: "SBF") + 4)
-                        APICNAME = String(Code[APICNameLine1][index1..<index2])
-                        APICNameLineFound = true
+                if Code[i].contains("Interrupt (ResourceConsumer") {
+                    if ExAPIC == true {
+                        APICNameLineFound = false
                     }
-                }
-                APICPinLine = i + 2
-                let index1 = Code[APICPinLine].index(Code[APICPinLine].startIndex, offsetBy: Code[APICPinLine].positionOf(sub: "0x"))
-                let index2 = Code[APICPinLine].index(Code[APICPinLine].startIndex, offsetBy: Code[APICPinLine].positionOf(sub: "0x") + 10)
-                APICPIN = Int(strtoul(String(Code[APICPinLine][index1..<index2]), nil, 16))
-                verbose(text: "APIC Pin \(APICPIN)\n")
-            }
-            if Code[i].contains("I2cSerialBusV2 (0x") || Code[i].contains("I2cSerialBus (0x"){
-                if ExSLAV == true {
-                    SLAVNameLineFound = false
-                    verbose(text: "Warning! Multiple I2C Bus Addresses exist in " + TPAD + " _CRS patching may be wrong!")
-                }
-                verbose(text: "Slave Address Found in \(TPAD) at line \(i + 1)\n")
-                ExSLAV = true
-                SLAVNameLine = i
-                for SLAVNameLine1 in (1...SLAVNameLine).reversed() {
-                    if Code[SLAVNameLine1].contains("Name (SBF") && SLAVNameLineFound == false {
-                        let index1 = Code[SLAVNameLine1].index(Code[SLAVNameLine1].startIndex, offsetBy: Code[SLAVNameLine1].positionOf(sub: "SBF"))
-                        let index2 = Code[SLAVNameLine1].index(Code[SLAVNameLine1].startIndex, offsetBy: Code[SLAVNameLine1].positionOf(sub: "SBF") + 4)
-                        SLAVName = String(Code[SLAVNameLine1][index1..<index2])
-                        SLAVNameLineFound = true
-                        CheckConbLine = SLAVNameLine1
-                        CheckSLAVLocation = SLAVNameLine1
+                    verbose(text: "Native APIC Found in \(TPAD) at line \(i + 1)\n")
+                    ExAPIC = true
+                    APICNameLine = i
+                    for APICNameLine1 in (1...APICNameLine).reversed() {
+                        if Code[APICNameLine1].contains("Name (SBF") && APICNameLineFound == false {
+                            let index1 = Code[APICNameLine1].index(Code[APICNameLine1].startIndex, offsetBy: Code[APICNameLine1].positionOf(sub: "SBF"))
+                            let index2 = Code[APICNameLine1].index(Code[APICNameLine1].startIndex, offsetBy: Code[APICNameLine1].positionOf(sub: "SBF") + 4)
+                            APICNAME = String(Code[APICNameLine1][index1..<index2])
+                            APICNameLineFound = true
+                        }
                     }
+                    APICPinLine = i + 2
+                    let index1 = Code[APICPinLine].index(Code[APICPinLine].startIndex, offsetBy: Code[APICPinLine].positionOf(sub: "0x"))
+                    let index2 = Code[APICPinLine].index(Code[APICPinLine].startIndex, offsetBy: Code[APICPinLine].positionOf(sub: "0x") + 10)
+                    APICPIN = Int(strtoul(String(Code[APICPinLine][index1..<index2]), nil, 16))
+                    verbose(text: "APIC Pin \(APICPIN)\n")
                 }
-                ScopeLine = i + 1
-                if scope == "" {
-                    if Code[ScopeLine].contains("NULL") && MultiTPAD == false {
-                        scope = MultiScope[0]
-                    } else {
-                        scope = String(Code[ScopeLine][Code[ScopeLine].index(Code[ScopeLine].startIndex, offsetBy: Code[ScopeLine].positionOf(sub: "\",") - 1)])
+                if Code[i].contains("I2cSerialBusV2 (0x") || Code[i].contains("I2cSerialBus (0x"){
+                    if ExSLAV == true {
+                        SLAVNameLineFound = false
+                        verbose(text: "Warning! Multiple I2C Bus Addresses exist in " + TPAD + " _CRS patching may be wrong!")
                     }
-                }
-                verbose(text: Code[ScopeLine] + "\n")
-                /*
-                let index1 = Code[ScopeLine].index(Code[ScopeLine].startIndex, offsetBy: Code[ScopeLine].positionOf(sub: "\",") - 1)
-                let index2 = Code[ScopeLine].index(Code[ScopeLine].startIndex, offsetBy: Code[ScopeLine].positionOf(sub: "\","))
-                scope = String(Code[ScopeLine][index1..<index2])
- */
-            }
-            if Code[i].contains("Name (") && CatchSpacing == false {
-                let index1 = Code[i].index(Code[i].startIndex, offsetBy: 0)
-                let index2 = Code[i].index(Code[i].startIndex, offsetBy: Code[i].positionOf(sub: "Name (") - 4)
-                Spacing = String(Code[i][index1..<index2])
-                CatchSpacing = true
-            }
-        }
-        if SLAVNameLineFound == true && APICNameLineFound == true && SLAVName == APICNAME && Hetero == false {
-            Hetero = true
-            if CheckSLAVLocation > CRSLocation {
-                BreakCombine()
-            }
-        }
-        var IfString:String = ""
-        var LLessCount:Int = 0
-        var LEqualCount:Int = 0
-        var If2BracketsCount:Int = 0
-        for CRSLine in 0...n {
-            if CRSInfo[CRSLine].contains("If (LLess (") {
-                let index1 = CRSInfo[CRSLine].index(CRSInfo[CRSLine].startIndex, offsetBy: CRSInfo[CRSLine].positionOf(sub: "If (LLess (") + 11)
-                let index2 = CRSInfo[CRSLine].index(CRSInfo[CRSLine].startIndex, offsetBy: CRSInfo[CRSLine].positionOf(sub: "If (LLess (") + 15)
-                if !(IfString.contains(String(CRSInfo[CRSLine][index1..<index2]))) || LLess == false {
-                    IfLLess[LLessCount] = String(CRSInfo[CRSLine][index1..<index2])
-                    IfString += IfLLess[LLessCount] + " "
-                    LLessCount += 1
-                    LLess = true
-                }
-            }
-            if CRSInfo[CRSLine].contains("If (LEqual (") {
-                let index1 = CRSInfo[CRSLine].index(CRSInfo[CRSLine].startIndex, offsetBy: CRSInfo[CRSLine].positionOf(sub: "If (LEqual (")+12)
-                let index2 = CRSInfo[CRSLine].index(CRSInfo[CRSLine].startIndex, offsetBy: CRSInfo[CRSLine].positionOf(sub: "If (LEqual (")+16)
-                if !(IfString.contains(String(CRSInfo[CRSLine][index1..<index2]))) || LEqual == false {
-                    IfLEqual[LEqualCount] = String(CRSInfo[CRSLine][index1..<index2])
-                    IfString += IfLEqual[LEqualCount] + " "
-                    LEqualCount += 1
-                    LEqual = true
-                }
-            }
-            if CRSInfo[CRSLine].contains("If ((") && (CRSInfo[CRSLine].contains("<") || CRSInfo[CRSLine].contains("==")) {
-                let index1 = CRSInfo[CRSLine].index(CRSInfo[CRSLine].startIndex, offsetBy: CRSInfo[CRSLine].positionOf(sub: "If ((")+5)
-                let index2 = CRSInfo[CRSLine].index(CRSInfo[CRSLine].startIndex, offsetBy: CRSInfo[CRSLine].positionOf(sub: "If ((")+9)
-                if !(IfString.contains(String(CRSInfo[CRSLine][index1..<index2]))) || If2BracketsBool == false {
-                    If2Brackets[If2BracketsCount] = String(CRSInfo[CRSLine][index1..<index2])
-                    IfString += If2Brackets[If2BracketsCount] + " "
-                    If2BracketsCount += 1
-                    If2BracketsBool = true
-                }
-            }
-            if CRSInfo[CRSLine].contains("I2CM (I2CX, BADR, SPED)") {
-                ExI2CM = true
-            }
-            if CRSInfo[CRSLine].contains("BADR") {
-                ExBADR = true
-            }
-            if CRSInfo[CRSLine].contains("ADR0") {
-                ExADR0 = true
-            }
-            if CRSInfo[CRSLine].contains("HID2") {
-                ExHID2 = true
-            }
-            if CRSInfo[CRSLine].contains("TPID") {
-                ExTPID = true
-            }
-            if CRSInfo[CRSLine].contains("TPDF") {
-                ExTPDF = true
-            }
-            if CRSInfo[CRSLine].contains("TPLF") {
-                ExTPLF = true
-            }
-        }
-        if SLAVNameLineFound == false {
-            verbose(text: "\nThis is not a I2C Device!\n")
-            Pop_up(messageText: NSLocalizedString("Warning", comment: ""), informativeText: NSLocalizedString("This is not a I2C Device!", comment: ""))
-            exit(0)
-        } else {
-            
-        }
-        TabView.selectNextTabViewItem(Any?.self)
-    }
-    
-    func Analysis2() {
-        print("Analysis2()")
-        verbose(text: "Start func : Analysis2()")
-        if Choice == 0 {
-            InterruptEnabled = true
-            PollingEnabled = false
-        } else if Choice == 1 {
-            PollingEnabled = true
-            InterruptEnabled = false
-        } else {
-            
-        }
-        if ExAPIC && APICPIN >= 24 && APICPIN <= 47 {
-            verbose(text: "APIC Pin value < 2F, Native APIC Supported, using instead\n")
-            if Hetero == true {
-                APICNAME = "SBFX"
-            }
-            PatchCRS2APIC()
-            analysis3()
-        } else if ExAPIC == false && ExGPIO == true {
-            if InterruptEnabled == true {
-                PatchCRS2GPIO()
-            }
-            if PollingEnabled == true {
-                APICPIN = 63
-                APICNAME = "SBFX"
-                PatchCRS2APIC()
-            }
-            analysis3()
-        } else if (ExAPIC && (APICPIN > 47 || APICPIN == 0) && InterruptEnabled && ExGPIO == false && APICPIN == 0) || (ExAPIC == false && ExGPIO == false && ExSLAV && InterruptEnabled) {
-            alert.beginSheetModal(for: self.window, completionHandler: {response -> Void in
-                self.analysis3()
-            })
-        } else {
-            analysis3()
-        }
-    }
-    
-    func analysis3() {
-        print("analysis3()")
-        verbose(text: "Start func : Analysis3()")
-        if ExAPIC == true && (APICPIN > 47 || APICPIN == 0) {
-            if InterruptEnabled == true {
-                if ExGPIO == false {
-                    if APICPIN == 0 {
-                        if APICPIN >= 24 && APICPIN <= 47 {
-                            verbose(text: "APIC Pin value < 2F, Native APIC Supported, using instead\n")
-                            if Hetero {
-                                APICNAME = "SBFX"
-                                PatchCRS2APIC()
-                            }
+                    verbose(text: "Slave Address Found in \(TPAD) at line \(i + 1)\n")
+                    ExSLAV = true
+                    SLAVNameLine = i
+                    for SLAVNameLine1 in (1...SLAVNameLine).reversed() {
+                        if Code[SLAVNameLine1].contains("Name (SBF") && SLAVNameLineFound == false {
+                            let index1 = Code[SLAVNameLine1].index(Code[SLAVNameLine1].startIndex, offsetBy: Code[SLAVNameLine1].positionOf(sub: "SBF"))
+                            let index2 = Code[SLAVNameLine1].index(Code[SLAVNameLine1].startIndex, offsetBy: Code[SLAVNameLine1].positionOf(sub: "SBF") + 4)
+                            SLAVName = String(Code[SLAVNameLine1][index1..<index2])
+                            SLAVNameLineFound = true
+                            CheckConbLine = SLAVNameLine1
+                            CheckSLAVLocation = SLAVNameLine1
+                        }
+                    }
+                    ScopeLine = i + 1
+                    if scope == "" {
+                        if Code[ScopeLine].contains("NULL") && MultiTPAD == false {
+                            scope = MultiScope[0]
                         } else {
+                            scope = String(Code[ScopeLine][Code[ScopeLine].index(Code[ScopeLine].startIndex, offsetBy: Code[ScopeLine].positionOf(sub: "\",") - 1)])
+                        }
+                    }
+                    verbose(text: Code[ScopeLine] + "\n")
+                }
+                if Code[i].contains("Name (") && CatchSpacing == false {
+                    let index1 = Code[i].index(Code[i].startIndex, offsetBy: 0)
+                    let index2 = Code[i].index(Code[i].startIndex, offsetBy: Code[i].positionOf(sub: "Name (") - 4)
+                    Spacing = String(Code[i][index1..<index2])
+                    CatchSpacing = true
+                }
+            }
+            if SLAVNameLineFound == true && APICNameLineFound == true && SLAVName == APICNAME && Hetero == false {
+                Hetero = true
+                if CheckSLAVLocation > CRSLocation {
+                    BreakCombine()
+                }
+            }
+            var IfString:String = ""
+            var LLessCount:Int = 0
+            var LEqualCount:Int = 0
+            var If2BracketsCount:Int = 0
+            for CRSLine in 0...n {
+                if CRSInfo[CRSLine].contains("If (LLess (") {
+                    let index1 = CRSInfo[CRSLine].index(CRSInfo[CRSLine].startIndex, offsetBy: CRSInfo[CRSLine].positionOf(sub: "If (LLess (") + 11)
+                    let index2 = CRSInfo[CRSLine].index(CRSInfo[CRSLine].startIndex, offsetBy: CRSInfo[CRSLine].positionOf(sub: "If (LLess (") + 15)
+                    let varName = String(CRSInfo[CRSLine][index1..<index2])
+                    if varName != "OSYS" && (!(IfString.contains(varName)) || LLess == false) {
+                        IfLLess[LLessCount] = varName
+                        IfString += IfLLess[LLessCount] + " "
+                        LLessCount += 1
+                        LLess = true
+                    }
+                }
+                if CRSInfo[CRSLine].contains("If (LEqual (") {
+                    let index1 = CRSInfo[CRSLine].index(CRSInfo[CRSLine].startIndex, offsetBy: CRSInfo[CRSLine].positionOf(sub: "If (LEqual (")+12)
+                    let index2 = CRSInfo[CRSLine].index(CRSInfo[CRSLine].startIndex, offsetBy: CRSInfo[CRSLine].positionOf(sub: "If (LEqual (")+16)
+                    let varName = String(CRSInfo[CRSLine][index1..<index2])
+                    if varName != "OSYS" && (!(IfString.contains(varName)) || LEqual == false) {
+                        IfLEqual[LEqualCount] = varName
+                        IfString += IfLEqual[LEqualCount] + " "
+                        LEqualCount += 1
+                        LEqual = true
+                    }
+                }
+                if CRSInfo[CRSLine].contains("If ((") && (CRSInfo[CRSLine].contains("<") || CRSInfo[CRSLine].contains("==")) {
+                    let index1 = CRSInfo[CRSLine].index(CRSInfo[CRSLine].startIndex, offsetBy: CRSInfo[CRSLine].positionOf(sub: "If ((")+5)
+                    let index2 = CRSInfo[CRSLine].index(CRSInfo[CRSLine].startIndex, offsetBy: CRSInfo[CRSLine].positionOf(sub: "If ((")+9)
+                    let varName = String(CRSInfo[CRSLine][index1..<index2])
+                    if varName != "OSYS" && (!(IfString.contains(varName)) || If2BracketsBool == false) {
+                        If2Brackets[If2BracketsCount] = varName
+                        IfString += If2Brackets[If2BracketsCount] + " "
+                        If2BracketsCount += 1
+                        If2BracketsBool = true
+                    }
+                }
+                if CRSInfo[CRSLine].contains("I2CM (I2CX, BADR, SPED)") {
+                    ExI2CM = true
+                }
+                if CRSInfo[CRSLine].contains("BADR") {
+                    ExBADR = true
+                }
+                if CRSInfo[CRSLine].contains("ADR0") {
+                    ExADR0 = true
+                }
+                if CRSInfo[CRSLine].contains("HID2") {
+                    ExHID2 = true
+                }
+                if CRSInfo[CRSLine].contains("TPID") {
+                    ExTPID = true
+                }
+                if CRSInfo[CRSLine].contains("TPDF") {
+                    ExTPDF = true
+                }
+                if CRSInfo[CRSLine].contains("TPLF") {
+                    ExTPLF = true
+                }
+            }
+            if SLAVNameLineFound == false {
+                verbose(text: "\nThis is not a I2C Device!\n")
+                Pop_up(messageText: NSLocalizedString("Warning", comment: ""), informativeText: NSLocalizedString("This is not a I2C Device!", comment: ""))
+                exit(0)
+            } else {
+                
+            }
+            TabView.selectNextTabViewItem(Any?.self)
+        }
+        
+        func Analysis2() {
+            print("Analysis2()")
+            verbose(text: "Start func : Analysis2()")
+            if Choice == 0 {
+                InterruptEnabled = true
+                PollingEnabled = false
+            } else if Choice == 1 {
+                PollingEnabled = true
+                InterruptEnabled = false
+            } else {
+                
+            }
+            if ExAPIC && APICPIN >= 24 && APICPIN <= 47 {
+                verbose(text: "APIC Pin value < 2F, Native APIC Supported, using instead\n")
+                if Hetero == true {
+                    APICNAME = "SBFX"
+                }
+                PatchCRS2APIC()
+                analysis3()
+            } else if ExAPIC == false && ExGPIO == true {
+                if InterruptEnabled == true {
+                    PatchCRS2GPIO()
+                }
+                if PollingEnabled == true {
+                    APICPIN = 63
+                    APICNAME = "SBFX"
+                    PatchCRS2APIC()
+                }
+                analysis3()
+            } else if (ExAPIC && (APICPIN > 47 || APICPIN == 0) && InterruptEnabled && ExGPIO == false && APICPIN == 0) || (ExAPIC == false && ExGPIO == false && ExSLAV && InterruptEnabled) {
+                alert.beginSheetModal(for: self.window, completionHandler: {response -> Void in
+                    self.analysis3()
+                })
+            } else {
+                analysis3()
+            }
+        }
+        
+        func analysis3() {
+            print("analysis3()")
+            verbose(text: "Start func : Analysis3()")
+            if ExAPIC == true && (APICPIN > 47 || APICPIN == 0) {
+                if InterruptEnabled == true {
+                    if ExGPIO == false {
+                        if APICPIN == 0 {
+                            if APICPIN >= 24 && APICPIN <= 47 {
+                                verbose(text: "APIC Pin value < 2F, Native APIC Supported, using instead\n")
+                                if Hetero {
+                                    APICNAME = "SBFX"
+                                    PatchCRS2APIC()
+                                }
+                            } else {
+                                GPIONAME = "SBFZ"
+                                APIC2GPIO()
+                                PatchCRS2GPIO()
+                            }
+                        } else if APICPIN > 47 {
+                            verbose(text: "No native GpioInt found, Generating instead")
                             GPIONAME = "SBFZ"
                             APIC2GPIO()
                             PatchCRS2GPIO()
                         }
-                    } else if APICPIN > 47 {
-                        verbose(text: "No native GpioInt found, Generating instead")
+                    } else if ExGPIO {
+                        PatchCRS2GPIO()
+                    }
+                } else if PollingEnabled == true {
+                    if Hetero {
+                        APICNAME = "SBFX"
+                        APICPIN = 63
+                    }
+                    if APICPIN == 0 {
+                        verbose(text: "APIC Pin size uncertain, could be either APIC or polling")
+                    }
+                    PatchCRS2APIC()
+                }
+            } else if ExAPIC == false && ExGPIO == false && ExSLAV {
+                if InterruptEnabled {
+                    if APICPIN >= 24 && APICPIN <= 47 {
+                        verbose(text: "APIC Pin value < 2F, Native APIC Supported, No _CRS Patch required\n")
+                    } else {
                         GPIONAME = "SBFZ"
                         APIC2GPIO()
                         PatchCRS2GPIO()
                     }
-                } else if ExGPIO {
-                    PatchCRS2GPIO()
-                }
-            } else if PollingEnabled == true {
-                if Hetero {
+                } else if PollingEnabled {
                     APICNAME = "SBFX"
                     APICPIN = 63
+                    PatchCRS2APIC()
                 }
-                if APICPIN == 0 {
-                    verbose(text: "APIC Pin size uncertain, could be either APIC or polling")
-                }
-                PatchCRS2APIC()
-            }
-        } else if ExAPIC == false && ExGPIO == false && ExSLAV {
-            if InterruptEnabled {
-                if APICPIN >= 24 && APICPIN <= 47 {
-                    verbose(text: "APIC Pin value < 2F, Native APIC Supported, No _CRS Patch required\n")
-                } else {
-                    GPIONAME = "SBFZ"
-                    APIC2GPIO()
-                    PatchCRS2GPIO()
-                }
-            } else if PollingEnabled {
-                APICNAME = "SBFX"
-                APICPIN = 63
-                PatchCRS2APIC()
-            }
-        } else {
-            verbose(text: "Undefined Situation")
-        }
-        GenSSDT()
-        NSWorkspace.shared.selectFile(nil, inFileViewerRootedAtPath: FolderPath)
-    }
-    
-    func PatchCRS2GPIO() {
-        if CPUChoice != 3 {
-            print("PatchCRS2GPIO()")
-            verbose(text: "Start func : PatchCRS2GPIO")
-            for CRSLine in 0...n {
-                if CRSInfo[CRSLine].contains("Return (ConcatenateResTemplate") {
-                    if ExI2CM {
-                        let index = CRSInfo[CRSLine].index(CRSInfo[CRSLine].startIndex, offsetBy: CRSInfo[CRSLine].positionOf(sub: "BADR, "))
-                        CRSInfo[CRSLine] = String(CRSInfo[CRSLine][..<index]) + "\\_SB.PCI0.I2C" + scope + "." + TPAD + ".BADR, " + "\\_SB.PCI0.I2C" + scope + "." + TPAD + ".SPED)" + ", " + GPIONAME + "))"
-                    } else {
-                        let index = CRSInfo[CRSLine].index(CRSInfo[CRSLine].startIndex, offsetBy: CRSInfo[CRSLine].positionOf(sub: ", SBF"))
-                        CRSInfo[CRSLine] = String(CRSInfo[CRSLine][..<index]) + ", " + GPIONAME + "))"
-                    }
-                    CRSPatched = true
-                } else if CRSInfo[CRSLine].contains("Return (SBF") {
-                    let index = CRSInfo[CRSLine].index(CRSInfo[CRSLine].startIndex, offsetBy: CRSInfo[CRSLine].positionOf(sub: "("))
-                    CRSInfo[CRSLine] = String(CRSInfo[CRSLine][..<index]) + "(ConcatenateResTemplate (" + SLAVName + ", " + GPIONAME + ")) // Usually this return won't function, please check your Windows Patch"
-                    CRSPatched = true
-                }
-            }
-            if CRSPatched == false {
-                verbose(text: "Error! No _CRS Patch Applied!")
-            }
-            GPI0SSDT[0] = #"/*"#
-            GPI0SSDT[1] = #" * Opencore add SSDT-GPI0 into EFI/OC/ACPI and Integrate in Config.plist. Clover add SSDT-GPI0 into Clover EFI/Clover/ACPI/Patched"#
-            GPI0SSDT[2] = #" */"#
-            GPI0SSDT[3] = "DefinitionBlock(\"\", \"SSDT\", 2, \"HACK\", \"GPI0\", 0)"
-            GPI0SSDT[4] = #"{"#
-            GPI0SSDT[5] = #"    External (GPEN, FieldUnitObj)"#
-            GPI0SSDT[6] = #"    External (GPHD, FieldUnitObj)"#
-            GPI0SSDT[7] = #"    Scope (\)"#
-            GPI0SSDT[8] = #"    {"#
-            GPI0SSDT[9] = #"        If (_OSI ("Darwin"))"#
-            GPI0SSDT[10] = #"        {"#
-            GPI0SSDT[11] = #"            If (CondRefOf (GPEN)) { GPEN = One }"#
-            GPI0SSDT[12] = #"            If (CondRefOf (GPHD)) { GPHD = Zero }"#
-            GPI0SSDT[13] = #"        }"#
-            GPI0SSDT[14] = #"    }"#
-            GPI0SSDT[15] = #"}"#
-            var SSDT:String = ""
-            try! FileManager.default.createDirectory(atPath: FolderPath, withIntermediateDirectories: true, attributes: nil)
-            let path:String = FolderPath + "/SSDT-GPI0.dsl"
-            if FileManager.default.fileExists(atPath: path) {
-                try! FileManager.default.removeItem(atPath: path)
-                FileManager.default.createFile(atPath: path, contents: nil, attributes: nil)
             } else {
-                FileManager.default.createFile(atPath: path, contents: nil, attributes: nil)
+                verbose(text: "Undefined Situation")
             }
-            for Genindex in 0...15{
-                SSDT += GPI0SSDT[Genindex] + "\n"
-            }
-            try! SSDT.write(toFile: path, atomically: true, encoding: String.Encoding.utf8)
-            iasl(path: path)
+            GenSSDT()
+            NSWorkspace.shared.selectFile(nil, inFileViewerRootedAtPath: FolderPath)
         }
-    }
-    
-    func PatchCRS2APIC() {
-        print("PatchCRS2APIC()")
-        verbose(text: "Start func : PatchCRS2APIC()")
-        for CRSLine in 0...n {
-            if CRSInfo[CRSLine].contains("Return (ConcatenateResTemplate") {
-                if ExI2CM {
-                    let index = CRSInfo[CRSLine].index(CRSInfo[CRSLine].startIndex, offsetBy: CRSInfo[CRSLine].positionOf(sub: "BADR, "))
-                    CRSInfo[CRSLine] = String(CRSInfo[CRSLine][..<index]) + "\\_SB.PCI0.I2C" + scope + "." + TPAD + ".BADR, " + "\\_SB.PCI0.I2C" + scope + "." + TPAD + ".SPED)" + ", " + APICNAME + "))"
-                } else {
-                    let index = CRSInfo[CRSLine].index(CRSInfo[CRSLine].startIndex, offsetBy: CRSInfo[CRSLine].positionOf(sub: ", SBF"))
-                    CRSInfo[CRSLine] = String(CRSInfo[CRSLine][..<index]) + ", " + APICNAME + "))"
-                }
-                CRSPatched = true
-            } else if CRSInfo[CRSLine].contains("Return (SBF") {
-                let index = CRSInfo[CRSLine].index(CRSInfo[CRSLine].startIndex, offsetBy: CRSInfo[CRSLine].positionOf(sub: "("))
-                CRSInfo[CRSLine] = String(CRSInfo[CRSLine][..<index]) + "(ConcatenateResTemplate (" + SLAVName + ", " + APICNAME + ")) // Usually this return won't function, please check your Windows Patch"
-                CRSPatched = true
-            }
-        }
-        if CRSPatched == false {
-            verbose(text: "Error! No _CRS Patch Applied!")
-        }
-    }
-    
-    func APIC2GPIO() {
-        print("APIC2GPIO()")
-        verbose(text: "Start func : APIC2GPIO()")
-        if APICPIN >= 24 && APICPIN <= 47 {
-            verbose(text: "APIC Pin value < 2F, Native APIC Supported, Generation Cancelled")
-        } else {
-            switch CPUChoice {
-            case 0, 3 :
-                if APICPIN > 47 && APICPIN <= 79 {
-                    GPIOPIN = APICPIN - 24
-                    GPIOPIN2 = APICPIN + 72
-                } else if APICPIN > 79 && APICPIN <= 119 {
-                    GPIOPIN = APICPIN - 24
-                }
-            case 1 :
-                if APICPIN > 47 && APICPIN <= 71 {
-                    GPIOPIN = APICPIN - 16
-                    GPIOPIN2 = APICPIN + 240
-                    if APICPIN > 47 && APICPIN <= 59 {
-                        GPIOPIN3 = APICPIN + 304
-                    }
-                } else if APICPIN > 71 && APICPIN <= 95 {
-                    GPIOPIN = APICPIN - 8
-                    GPIOPIN3 = APICPIN + 152
-                    GPIOPIN2 = APICPIN + 120
-                } else if APICPIN > 95 && APICPIN <= 119 {
-                    GPIOPIN = APICPIN
-                    if APICPIN > 108 && APICPIN <= 115 {
-                        GPIOPIN2 = APICPIN + 20
+        
+        func PatchCRS2GPIO() {
+            if CPUChoice != 3 {
+                print("PatchCRS2GPIO()")
+                verbose(text: "Start func : PatchCRS2GPIO")
+                for CRSLine in 0...n {
+                    if CRSInfo[CRSLine].contains("Return (ConcatenateResTemplate") {
+                        if ExI2CM {
+                            let index = CRSInfo[CRSLine].index(CRSInfo[CRSLine].startIndex, offsetBy: CRSInfo[CRSLine].positionOf(sub: "BADR, "))
+                            CRSInfo[CRSLine] = String(CRSInfo[CRSLine][..<index]) + "\\_SB.PCI0.I2C" + scope + "." + TPAD + ".BADR, " + "\\_SB.PCI0.I2C" + scope + "." + TPAD + ".SPED)" + ", " + GPIONAME + "))"
+                        } else {
+                            let index = CRSInfo[CRSLine].index(CRSInfo[CRSLine].startIndex, offsetBy: CRSInfo[CRSLine].positionOf(sub: ", SBF"))
+                            CRSInfo[CRSLine] = String(CRSInfo[CRSLine][..<index]) + ", " + GPIONAME + "))"
+                        }
+                        CRSPatched = true
+                    } else if CRSInfo[CRSLine].contains("Return (SBF") {
+                        let index = CRSInfo[CRSLine].index(CRSInfo[CRSLine].startIndex, offsetBy: CRSInfo[CRSLine].positionOf(sub: "("))
+                        CRSInfo[CRSLine] = String(CRSInfo[CRSLine][..<index]) + "(ConcatenateResTemplate (" + SLAVName + ", " + GPIONAME + ")) // Usually this return won't function, please check your Windows Patch"
+                        CRSPatched = true
                     }
                 }
-            case 2 :
-                if APICPIN > 47 && APICPIN <= 71 {
-                    GPIOPIN = APICPIN - 16
-                    GPIOPIN2 = APICPIN + 80
-                } else if APICPIN > 71 && APICPIN <= 95 {
-                    GPIOPIN2 = APICPIN + 184
-                    GPIOPIN = APICPIN + 88
-                } else if APICPIN > 95 && APICPIN <= 119 {
-                    GPIOPIN = APICPIN
-                    if APICPIN > 108 && APICPIN <= 115 {
-                        GPIOPIN2 = APICPIN - 44
-                    }
+                if CRSPatched == false {
+                    verbose(text: "Error! No _CRS Patch Applied!")
                 }
-            default:
-                print("default")
-            }
-        }
-    }
-    
-    func GenGPIO() {
-        print("GenGPIO()")
-        verbose(text: "Start func : GenGPIO()")
-        ManualGPIO[0] = Spacing + "Name (SBFZ, ResourceTemplate ()"
-        ManualGPIO[1] = Spacing + "{"
-        ManualGPIO[2] = Spacing + "    GpioInt (Level, ActiveLow, Exclusive, PullUp, 0x0000,"
-        ManualGPIO[3] = Spacing + #"       "\\ _SB.PCI0.GPI0", 0x00, ResourceConsumer, ,"#
-        ManualGPIO[4] = Spacing + "        )"
-        ManualGPIO[5] = Spacing + "        {   // Pin list"
-        if GPIOPIN2 == 0 {
-            ManualGPIO[6] = Spacing + "            0x" + String(format: "%0X", GPIOPIN)
-        } else if GPIOPIN2 != 0 && GPIOPIN3 == 0 {
-            ManualGPIO[6] = Spacing + "            0x" + String(format: "%0X", GPIOPIN) + " // Try this if the first one doesn't work: 0x" + String(format: "%0X", GPIOPIN2)
-        } else {
-            ManualGPIO[6] = Spacing + "            0x" + String(format: "%0X", GPIOPIN) + " // Try the following ones if the first one doesn't work: 0x" + String(format: "%0X", GPIOPIN2) + " 0x" + String(format: "%0X", GPIOPIN3)
-        }
-        ManualGPIO[7] = Spacing + "        }"
-        ManualGPIO[8] = Spacing + "})"
-    }
-    
-    func GenAPIC() {
-        print("GenAPIC()")
-        verbose(text: "Start func : GenAPIC()")
-        ManualAPIC[0] = Spacing + "Name (SBFX, ResourceTemplate ()"
-        ManualAPIC[1] = Spacing + "{"
-        ManualAPIC[2] = Spacing + "    Interrupt (ResourceConsumer, Level, ActiveHigh, Exclusive, ,,)"
-        ManualAPIC[3] = Spacing + "    {"
-        ManualAPIC[4] = Spacing + "        0x000000" + String(format: "%0X", APICPIN) + ","
-        ManualAPIC[5] = Spacing + "    }"
-        ManualAPIC[6] = Spacing + "})"
-    }
-    
-    func GenSSDT() {
-        print("GenSSDT()")
-        verbose(text: "Start func : GenSSDT")
-        if InterruptEnabled || PollingEnabled {
-            if ExAPIC == false && ExGPIO == false && APICPIN < 47 {
-                
-            } else {
+                GPI0SSDT[0] = #"/*"#
+                GPI0SSDT[1] = #" * Opencore add SSDT-GPI0 into EFI/OC/ACPI and Integrate in Config.plist. Clover add SSDT-GPI0 into Clover EFI/Clover/ACPI/Patched"#
+                GPI0SSDT[2] = #" */"#
+                GPI0SSDT[3] = "DefinitionBlock(\"\", \"SSDT\", 2, \"HACK\", \"GPI0\", 0)"
+                GPI0SSDT[4] = #"{"#
+                GPI0SSDT[5] = #"    External (GPEN, FieldUnitObj)"#
+                GPI0SSDT[6] = #"    External (GPHD, FieldUnitObj)"#
+                GPI0SSDT[7] = #"    Scope (\)"#
+                GPI0SSDT[8] = #"    {"#
+                GPI0SSDT[9] = #"        If (_OSI ("Darwin"))"#
+                GPI0SSDT[10] = #"        {"#
+                GPI0SSDT[11] = #"            If (CondRefOf (GPEN)) { GPEN = One }"#
+                GPI0SSDT[12] = #"            If (CondRefOf (GPHD)) { GPHD = Zero }"#
+                GPI0SSDT[13] = #"        }"#
+                GPI0SSDT[14] = #"    }"#
+                GPI0SSDT[15] = #"}"#
+                var SSDT:String = ""
                 try! FileManager.default.createDirectory(atPath: FolderPath, withIntermediateDirectories: true, attributes: nil)
-                let path:String = FolderPath + "/SSDT-" + TPAD + ".dsl"
+                let path:String = FolderPath + "/SSDT-GPI0.dsl"
                 if FileManager.default.fileExists(atPath: path) {
                     try! FileManager.default.removeItem(atPath: path)
                     FileManager.default.createFile(atPath: path, contents: nil, attributes: nil)
                 } else {
                     FileManager.default.createFile(atPath: path, contents: nil, attributes: nil)
                 }
-                
-                var RenameCRS = [String](repeating: "", count: 9)
-                RenameCRS[0] = "/*"
-                RenameCRS[1] = " * Add Rename EFI/Clover/config.plist"
-                RenameCRS[2] = " * Find _CRS:          5F 43 52 53"
-                RenameCRS[3] = " * Replace XCRS:       58 43 52 53"
-                RenameCRS[4] = " * Target Bridge " + TPAD + ": " + HexTPAD
-                RenameCRS[5] = " *"
-                RenameCRS[6] = " * Add Rename EFI/OC/config.plist"
-                RenameCRS[7] = " * Use this script to generate valid OpenCore renames:"
-                RenameCRS[8] = " * https://github.com/corpnewt/ACPIRename"
-                
-                var RenameUSTP = [String](repeating: "", count: 3)
-                RenameUSTP[0] = " * "
-                RenameUSTP[1] = " * Find USTP:          55 53 54 50 08"
-                RenameUSTP[2] = " * Replace XSTP:       58 53 54 50 08"
-                
-                let resBuffer = (InterruptEnabled && (ExGPIO || APICPIN > 47 || APICPIN == 0)) ? GPIONAME : APICNAME
-                
-                var Filehead = [String](repeating: "", count: 9)
-                Filehead[0] = #"DefinitionBlock("", "SSDT", 2, "HACK", "I2CPatch", 0)"#
-                Filehead[1] = "{"
-                Filehead[2] = "    External(_SB.PCI0.I2C" + scope + "." + TPAD + ", DeviceObj)"
-                Filehead[3] = "    External(_SB.PCI0.I2C" + scope + "." + TPAD + ".XCRS, MethodObj)"
-                if CheckSLAVLocation < CRSLocation {
-                    Filehead[4] = "    External(_SB.PCI0.I2C" + scope + "." + TPAD + "." + SLAVName + ", IntObj)"
-                    if resBuffer == APICNAME && ExAPIC && !Hetero {
-                        Filehead[5] = "    External(_SB.PCI0.I2C" + scope + "." + TPAD + "." + APICNAME + ", IntObj)"
-                    }
-                    if resBuffer == GPIONAME && ExGPIO {
-                        Filehead[6] = "    External(_SB.PCI0.I2C" + scope + "." + TPAD + "." + GPIONAME + ", IntObj)"
-                    }
+                for Genindex in 0...15{
+                    SSDT += GPI0SSDT[Genindex] + "\n"
                 }
-                if ExUSTP {
-                    Filehead[7] = "    Name (USTP, One)"
-                }
-                Filehead[8] = "    Scope(_SB.PCI0.I2C" + scope + "." + TPAD + ")\n    {"
-                
-                var fileContent:String = ""
-                for Genindex in 0..<RenameCRS.count {
-                    if RenameCRS[Genindex] != "" && RenameCRS[Genindex] != "\n" {
-                        fileContent += RenameCRS[Genindex] + "\n"
-                    }
-                }
-                if ExUSTP {
-                    for Genindex in 0..<RenameUSTP.count {
-                        fileContent += RenameUSTP[Genindex] + "\n"
-                    }
-                }
-                fileContent += " */\n"
-                for Genindex in 0..<Filehead.count {
-                    if Filehead[Genindex] != "" && Filehead[Genindex] != "\n" {
-                        fileContent += Filehead[Genindex] + "\n"
-                    }
-                }
-                if ExUSTP == false && (ExFMCN == false || ExSSCN == false) {
-                    GenSPED()
-                    if CPUChoice == 0 || CPUChoice == 3 {
-                        if ExSSCN == false && ExFMCN {
-                            fileContent += ManualSPED[0] + "\n"
-                        } else if ExFMCN == false && ExSSCN {
-                            fileContent += ManualSPED[1] + "\n"
-                        } else {
-                            fileContent += ManualSPED[0] + "\n" + ManualSPED[1] + "\n"
-                        }
-                    }
-                }
-                if InterruptEnabled && ExGPIO == false && APICPIN > 47 {
-                    GenGPIO()
-                    for Genindex in 0..<ManualGPIO.count {
-                        fileContent += ManualGPIO[Genindex] + "\n"
-                    }
-                }
-                if (PollingEnabled && ExAPIC == false) || Hetero {
-                    GenAPIC()
-                    for Genindex in 0..<ManualAPIC.count {
-                        fileContent += ManualAPIC[Genindex] + "\n"
-                    }
-                }
-                fileContent += "        Method (_CRS, 0, Serialized)  // _CRS: Current Resource Settings\n"
-                fileContent += "        {\n"
-                fileContent += "            If (_OSI (\"Darwin\"))\n"
-                fileContent += "            {\n"
-                fileContent += "                Return (ConcatenateResTemplate (" + SLAVName + ", " + resBuffer + "))\n"
-                fileContent += "            }\n"
-                fileContent += "            Else\n"
-                fileContent += "            {\n"
-                fileContent += "                Return (XCRS ())\n"
-                fileContent += "            }\n"
-                fileContent += "        }\n"
-                fileContent += "    }\n}"
-                try! fileContent.write(toFile: path, atomically: true, encoding: String.Encoding.utf8)
+                try! SSDT.write(toFile: path, atomically: true, encoding: String.Encoding.utf8)
                 iasl(path: path)
             }
         }
-        RenameLabel.string = "++++++++++++++++++++++++++++++++++++++\n\n"
-        if InterruptEnabled || PollingEnabled {
-            RenameLabel.string += "    Add Rename EFI/Clover/config.plist\n"
-            RenameLabel.string += "    Find _CRS:          5F 43 52 53\n"
-            RenameLabel.string += "    Replace XCRS:       58 43 52 53\n"
-            RenameLabel.string += "    Target Bridge \(TPAD): \(HexTPAD)\n\n"
-            if InterruptEnabled && (APICPIN > 47 || (APICPIN == 0 && ExGPIO && ExAPIC)) {
+        
+        func PatchCRS2APIC() {
+            print("PatchCRS2APIC()")
+            verbose(text: "Start func : PatchCRS2APIC()")
+            for CRSLine in 0...n {
+                if CRSInfo[CRSLine].contains("Return (ConcatenateResTemplate") {
+                    if ExI2CM {
+                        let index = CRSInfo[CRSLine].index(CRSInfo[CRSLine].startIndex, offsetBy: CRSInfo[CRSLine].positionOf(sub: "BADR, "))
+                        CRSInfo[CRSLine] = String(CRSInfo[CRSLine][..<index]) + "\\_SB.PCI0.I2C" + scope + "." + TPAD + ".BADR, " + "\\_SB.PCI0.I2C" + scope + "." + TPAD + ".SPED)" + ", " + APICNAME + "))"
+                    } else {
+                        let index = CRSInfo[CRSLine].index(CRSInfo[CRSLine].startIndex, offsetBy: CRSInfo[CRSLine].positionOf(sub: ", SBF"))
+                        CRSInfo[CRSLine] = String(CRSInfo[CRSLine][..<index]) + ", " + APICNAME + "))"
+                    }
+                    CRSPatched = true
+                } else if CRSInfo[CRSLine].contains("Return (SBF") {
+                    let index = CRSInfo[CRSLine].index(CRSInfo[CRSLine].startIndex, offsetBy: CRSInfo[CRSLine].positionOf(sub: "("))
+                    CRSInfo[CRSLine] = String(CRSInfo[CRSLine][..<index]) + "(ConcatenateResTemplate (" + SLAVName + ", " + APICNAME + ")) // Usually this return won't function, please check your Windows Patch"
+                    CRSPatched = true
+                }
+            }
+            if CRSPatched == false {
+                verbose(text: "Error! No _CRS Patch Applied!")
+            }
+        }
+        
+        func APIC2GPIO() {
+            print("APIC2GPIO()")
+            verbose(text: "Start func : APIC2GPIO()")
+            if APICPIN >= 24 && APICPIN <= 47 {
+                verbose(text: "APIC Pin value < 2F, Native APIC Supported, Generation Cancelled")
+            } else {
+                switch CPUChoice {
+                case 0, 3 :
+                    if APICPIN > 47 && APICPIN <= 79 {
+                        GPIOPIN = APICPIN - 24
+                        GPIOPIN2 = APICPIN + 72
+                    } else if APICPIN > 79 && APICPIN <= 119 {
+                        GPIOPIN = APICPIN - 24
+                    }
+                case 1 :
+                    if APICPIN > 47 && APICPIN <= 71 {
+                        GPIOPIN = APICPIN - 16
+                        GPIOPIN2 = APICPIN + 240
+                        if APICPIN > 47 && APICPIN <= 59 {
+                            GPIOPIN3 = APICPIN + 304
+                        }
+                    } else if APICPIN > 71 && APICPIN <= 95 {
+                        GPIOPIN = APICPIN - 8
+                        GPIOPIN3 = APICPIN + 152
+                        GPIOPIN2 = APICPIN + 120
+                    } else if APICPIN > 95 && APICPIN <= 119 {
+                        GPIOPIN = APICPIN
+                        if APICPIN > 108 && APICPIN <= 115 {
+                            GPIOPIN2 = APICPIN + 20
+                        }
+                    }
+                case 2 :
+                    if APICPIN > 47 && APICPIN <= 71 {
+                        GPIOPIN = APICPIN - 16
+                        GPIOPIN2 = APICPIN + 80
+                    } else if APICPIN > 71 && APICPIN <= 95 {
+                        GPIOPIN2 = APICPIN + 184
+                        GPIOPIN = APICPIN + 88
+                    } else if APICPIN > 95 && APICPIN <= 119 {
+                        GPIOPIN = APICPIN
+                        if APICPIN > 108 && APICPIN <= 115 {
+                            GPIOPIN2 = APICPIN - 44
+                        }
+                    }
+                default:
+                    print("default")
+                }
+            }
+        }
+        
+        func GenGPIO() {
+            print("GenGPIO()")
+            verbose(text: "Start func : GenGPIO()")
+            ManualGPIO[0] = Spacing + "Name (SBFZ, ResourceTemplate ()"
+            ManualGPIO[1] = Spacing + "{"
+            ManualGPIO[2] = Spacing + "    GpioInt (Level, ActiveLow, Exclusive, PullUp, 0x0000,"
+            ManualGPIO[3] = Spacing + #"       "\\ _SB.PCI0.GPI0", 0x00, ResourceConsumer, ,"#
+            ManualGPIO[4] = Spacing + "        )"
+            ManualGPIO[5] = Spacing + "        {   // Pin list"
+            if GPIOPIN2 == 0 {
+                ManualGPIO[6] = Spacing + "            0x" + String(format: "%0X", GPIOPIN)
+            } else if GPIOPIN2 != 0 && GPIOPIN3 == 0 {
+                ManualGPIO[6] = Spacing + "            0x" + String(format: "%0X", GPIOPIN) + " // Try this if the first one doesn't work: 0x" + String(format: "%0X", GPIOPIN2)
+            } else {
+                ManualGPIO[6] = Spacing + "            0x" + String(format: "%0X", GPIOPIN) + " // Try the following ones if the first one doesn't work: 0x" + String(format: "%0X", GPIOPIN2) + " 0x" + String(format: "%0X", GPIOPIN3)
+            }
+            ManualGPIO[7] = Spacing + "        }"
+            ManualGPIO[8] = Spacing + "})"
+        }
+        
+        func GenAPIC() {
+            print("GenAPIC()")
+            verbose(text: "Start func : GenAPIC()")
+            ManualAPIC[0] = Spacing + "Name (SBFX, ResourceTemplate ()"
+            ManualAPIC[1] = Spacing + "{"
+            ManualAPIC[2] = Spacing + "    Interrupt (ResourceConsumer, Level, ActiveHigh, Exclusive, ,,)"
+            ManualAPIC[3] = Spacing + "    {"
+            ManualAPIC[4] = Spacing + "        0x000000" + String(format: "%0X", APICPIN) + ","
+            ManualAPIC[5] = Spacing + "    }"
+            ManualAPIC[6] = Spacing + "})"
+        }
+        
+        func GenSSDT() {
+            print("GenSSDT()")
+            verbose(text: "Start func : GenSSDT")
+            if InterruptEnabled || PollingEnabled {
+                if ExAPIC == false && ExGPIO == false && APICPIN < 47 {
+                    
+                } else {
+                    try! FileManager.default.createDirectory(atPath: FolderPath, withIntermediateDirectories: true, attributes: nil)
+                    let path:String = FolderPath + "/SSDT-" + TPAD + ".dsl"
+                    if FileManager.default.fileExists(atPath: path) {
+                        try! FileManager.default.removeItem(atPath: path)
+                        FileManager.default.createFile(atPath: path, contents: nil, attributes: nil)
+                    } else {
+                        FileManager.default.createFile(atPath: path, contents: nil, attributes: nil)
+                    }
+                    
+                    var RenameCRS = [String](repeating: "", count: 9)
+                    RenameCRS[0] = "/*"
+                    RenameCRS[1] = " * Add Rename EFI/Clover/config.plist"
+                    RenameCRS[2] = " * Find _CRS:          5F 43 52 53"
+                    RenameCRS[3] = " * Replace XCRS:       58 43 52 53"
+                    RenameCRS[4] = " * Target Bridge " + TPAD + ": " + HexTPAD
+                    RenameCRS[5] = " *"
+                    RenameCRS[6] = " * Add Rename EFI/OC/config.plist"
+                    RenameCRS[7] = " * Use this script to generate valid OpenCore renames:"
+                    RenameCRS[8] = " * https://github.com/corpnewt/ACPIRename"
+                    
+                    var RenameUSTP = [String](repeating: "", count: 3)
+                    RenameUSTP[0] = " * "
+                    RenameUSTP[1] = " * Find USTP:          55 53 54 50 08"
+                    RenameUSTP[2] = " * Replace XSTP:       58 53 54 50 08"
+                    
+                    let resBuffer = (InterruptEnabled && (ExGPIO || APICPIN > 47 || APICPIN == 0)) ? GPIONAME : APICNAME
+                    
+                    var Filehead = [String](repeating: "", count: 36)
+                    Filehead[0] = #"DefinitionBlock("", "SSDT", 2, "HACK", "I2CPatch", 0)"#
+                    Filehead[1] = "{"
+                    Filehead[2] = "    External(_SB.PCI0.I2C" + scope + ", DeviceObj)"
+                    Filehead[3] = "    External(_SB.PCI0.I2C" + scope + "." + TPAD + ", DeviceObj)"
+                    if CheckSLAVLocation < CRSLocation {
+                        Filehead[4] = "    External(_SB.PCI0.I2C" + scope + "." + TPAD + "." + SLAVName + ", IntObj)"
+                        if resBuffer == APICNAME && ExAPIC && !Hetero {
+                            Filehead[5] = "    External(_SB.PCI0.I2C" + scope + "." + TPAD + "." + APICNAME + ", IntObj)"
+                        }
+                        if resBuffer == GPIONAME && ExGPIO {
+                            Filehead[6] = "    External(_SB.PCI0.I2C" + scope + "." + TPAD + "." + GPIONAME + ", IntObj)"
+                        }
+                    }
+                    
+                    var AddFhLe:Int = 7
+                    var AddFhEq:Int = 13
+                    var AddFhIf2B:Int = 19
+                    
+                    for Genindex in 0...5 {
+                        if IfLLess[Genindex] != "" && (IfLLess[Genindex] != "Zero" || IfLLess[Genindex] != "One)") {
+                            Filehead[AddFhLe] = "    External(" + IfLLess[Genindex] + ", FieldUnitObj)"
+                            AddFhLe += 1
+                        }
+                        if IfLEqual[Genindex] != "" && (IfLEqual[Genindex] != "Zero" || IfLEqual[Genindex] != "One)") {
+                            Filehead[AddFhEq] = "    External(" + IfLEqual[Genindex] + ", FieldUnitObj)"
+                            AddFhEq += 1
+                        }
+                        if If2Brackets[Genindex] != "" && (If2Brackets[Genindex] != "Zero" || If2Brackets[Genindex] != "One)") {
+                            Filehead[AddFhIf2B] = "    External(" + If2Brackets[Genindex] + ", FieldUnitObj)"
+                            AddFhIf2B += 1
+                        }
+                    }
+                    if ExI2CM {
+                        Filehead[25] = "    External(_SB.PCI0.I2C" + scope + ".I2CX, IntObj)"
+                        Filehead[26] = "    External(_SB.PCI0.I2CM, MethodObj)"
+                        Filehead[27] = "    External(_SB.PCI0.I2C" + scope + "." + TPAD + ".BADR, IntObj)"
+                        Filehead[28] = "    External(_SB.PCI0.I2C" + scope + "." + TPAD + ".SPED, IntObj)"
+                    }
+                    if ExBADR && ExI2CM == false {
+                        Filehead[29] = "    External(_SB.PCI0.I2C" + scope + "." + TPAD + ".BADR, IntObj)"
+                    }
+                    if ExADR0 {
+                        Filehead[30] = "    External(_SB.PCI0.I2C" + scope + "." + TPAD + ".ADR0, IntObj)"
+                    }
+                    if ExHID2 {
+                        Filehead[31] = "    External(_SB.PCI0.I2C" + scope + "." + TPAD + ".HID2, IntObj)"
+                    }
+                    if ExTPID {
+                        Filehead[32] = "    External(_SB.PCI0.I2C" + scope + "." + TPAD + ".TPID, IntObj)"
+                    }
+                    if ExTPDF {
+                        Filehead[33] = "    External(_SB.PCI0.I2C" + scope + "." + TPAD + ".TPDF, IntObj)"
+                    }
+                    if ExTPLF {
+                        Filehead[33] += (Filehead[33].isEmpty ? "" : "\n") + "    External(_SB.PCI0.I2C" + scope + "." + TPAD + ".TPLF, IntObj)"
+                    }
+                    if ExUSTP {
+                        Filehead[34] = "    Name (USTP, One)"
+                    }
+                    Filehead[35] = "    Scope(_SB.PCI0.I2C" + scope + ")\n    {\n        If (_OSI (\"Darwin\"))\n        {"
+                    
+                    var fileContent:String = ""
+                    for Genindex in 0..<RenameCRS.count {
+                        if RenameCRS[Genindex] != "" && RenameCRS[Genindex] != "\n" {
+                            fileContent += RenameCRS[Genindex] + "\n"
+                        }
+                    }
+                    if ExUSTP {
+                        for Genindex in 0..<RenameUSTP.count {
+                            fileContent += RenameUSTP[Genindex] + "\n"
+                        }
+                    }
+                    fileContent += " */\n"
+                    for Genindex in 0..<Filehead.count {
+                        if Filehead[Genindex] != "" && Filehead[Genindex] != "\n" {
+                            fileContent += Filehead[Genindex] + "\n"
+                        }
+                    }
+                    if ExUSTP == false && (ExFMCN == false || ExSSCN == false) {
+                        GenSPED()
+                        if CPUChoice == 0 || CPUChoice == 3 {
+                            if ExSSCN == false && ExFMCN {
+                                fileContent += "    " + ManualSPED[0] + "\n"
+                            } else if ExFMCN == false && ExSSCN {
+                                fileContent += "    " + ManualSPED[1] + "\n"
+                            } else {
+                                fileContent += "    " + ManualSPED[0] + "\n    " + ManualSPED[1] + "\n"
+                            }
+                        }
+                    }
+                    fileContent += "            Scope(" + TPAD + ")\n            {\n"
+                    if CRSInfo.joined().contains("OSYS") {
+                        fileContent += "                Name (OSYS, 0x07DC)\n"
+                    }
+                    if InterruptEnabled && ExGPIO == false && APICPIN > 47 {
+                        GenGPIO()
+                        for Genindex in 0..<ManualGPIO.count {
+                            fileContent += "        " + ManualGPIO[Genindex] + "\n"
+                        }
+                    }
+                    if (PollingEnabled && ExAPIC == false) || Hetero {
+                        GenAPIC()
+                        for Genindex in 0..<ManualAPIC.count {
+                            fileContent += "        " + ManualAPIC[Genindex] + "\n"
+                        }
+                    }
+                    var skipIfZero = 0
+                    for Genindex in 0...CRSInfo.count - 2 {
+                        let lineText = CRSInfo[Genindex]
+                        if lineText.contains("If (Zero)") {
+                            skipIfZero = 3
+                            continue
+                        }
+                        if skipIfZero > 0 {
+                            skipIfZero -= 1
+                            continue
+                        }
+                        if (lineText != "" && lineText != "\n") || Hetero == false {
+                            fileContent += "        " + lineText + "\n"
+                        }
+                    }
+                    fileContent += "            }\n        }\n    }\n}"
+                    try! fileContent.write(toFile: path, atomically: true, encoding: String.Encoding.utf8)
+                    iasl(path: path)
+                }
+            }
+            RenameLabel.string = "++++++++++++++++++++++++++++++++++++++\n\n"
+            if InterruptEnabled || PollingEnabled {
+                RenameLabel.string += "    Add Rename EFI/Clover/config.plist\n"
+                RenameLabel.string += "    Find _CRS:          5F 43 52 53\n"
+                RenameLabel.string += "    Replace XCRS:       58 43 52 53\n"
+                RenameLabel.string += "    Target Bridge \(TPAD): \(HexTPAD)\n\n"
+                if InterruptEnabled && (APICPIN > 47 || (APICPIN == 0 && ExGPIO && ExAPIC)) {
+                    RenameLabel.string += "    Add Rename EFI/Clover/config.plist\n"
+                    RenameLabel.string += "    Find _STA:          5F 53 54 41\n"
+                    RenameLabel.string += "    Replace XSTA:       58 53 54 41\n"
+                    RenameLabel.string += "    Target Bridge GPI0: 47 50 49 30\n\n"
+                }
+                if ExUSTP && BlockI2C == false {
+                    RenameLabel.string += "    Find USTP:          55 53 54 50 08\n"
+                    RenameLabel.string += "    Replace XSTP:       58 53 54 50 08\n\n"
+                } else if ExUSTP == false && ExSSCN && ExFMCN == false && CPUChoice == 1 && BlockI2C == false {
+                    RenameLabel.string += "    Find SSCN:          53 53 43 4E\n"
+                    RenameLabel.string += "    Replace XSCN:       58 53 43 4E\n\n"
+                }
+                RenameLabel.string += "    Add Rename EFI/OC/config.plist\n"
+                RenameLabel.string += "    Use ACPIRename to generate valid OpenCore ACPI patches:\n"
+                RenameLabel.string += "    https://github.com"
+                if PollingEnabled {
+                    RenameLabel.string += "    [VoodooI2C Polling Mode Options]\n"
+                    RenameLabel.string += "    - Boot-arg (NVRAM -> boot-args): -vi2c-force-polling\n"
+                    RenameLabel.string += "    - Or DeviceProperties (I2C\(scope) PCI path): force-polling = <01000000> (Data)\n\n"
+                }
+            } else if BlockI2C {
                 RenameLabel.string += "    Add Rename EFI/Clover/config.plist\n"
                 RenameLabel.string += "    Find _STA:          5F 53 54 41\n"
                 RenameLabel.string += "    Replace XSTA:       58 53 54 41\n"
-                RenameLabel.string += "    Target Bridge GPI0: 47 50 49 30\n\n"
+                RenameLabel.string += "    Target Bridge \(BlockBus): \(HexBlockBus)\n\n"
             }
-            if ExUSTP && BlockI2C == false {
-                RenameLabel.string += "    Find USTP:          55 53 54 50 08\n"
-                RenameLabel.string += "    Replace XSTP:       58 53 54 50 08\n\n"
-            } else if ExUSTP == false && ExSSCN && ExFMCN == false && CPUChoice == 1 && BlockI2C == false {
-                RenameLabel.string += "    Find SSCN:          53 53 43 4E\n"
-                RenameLabel.string += "    Replace XSCN:       58 53 43 4E\n\n"
-            }
-            RenameLabel.string += "    Add Rename EFI/OC/config.plist\n"
-            RenameLabel.string += "    Use ACPIRename to generate valid OpenCore ACPI patches:\n"
-            RenameLabel.string += "    https://github.com/corpnewt/ACPIRename\n\n"
-            if PollingEnabled {
-                RenameLabel.string += "    [VoodooI2C Polling Mode Options]\n"
-                RenameLabel.string += "    - Boot-arg (NVRAM -> boot-args): -vi2c-force-polling\n"
-                RenameLabel.string += "    - Or DeviceProperties (I2C\(scope) PCI path): force-polling = <01000000> (Data)\n\n"
-            }
-        } else if BlockI2C {
-            RenameLabel.string += "    Add Rename EFI/Clover/config.plist\n"
-            RenameLabel.string += "    Find _STA:          5F 53 54 41\n"
-            RenameLabel.string += "    Replace XSTA:       58 53 54 41\n"
-            RenameLabel.string += "    Target Bridge \(BlockBus): \(HexBlockBus)\n\n"
+            RenameLabel.string += "Please apply the rename(s) above in the given order.\n\n"
+            RenameLabel.string += "++++++++++++++++++++++++++++++++++++++\n\n"
+            GenReadme(Rename: RenameLabel.string)
         }
-        RenameLabel.string += "Please apply the rename(s) above in the given order.\n\n"
-        RenameLabel.string += "++++++++++++++++++++++++++++++++++++++\n\n"
-        GenReadme(Rename: RenameLabel.string)
-    }
     
     func BreakCombine() {
         print("BreakCombine()")
@@ -1002,57 +1051,50 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
                 CNL_H_SPED[2] = " * Replace XSCN:       58 53 43 4E"
                 CNL_H_SPED[3] = " */"
             }
-            CNL_H_SPED[4] = #"DefinitionBlock("", "SSDT", 2, "HACK", "I2C-SPED", 0)"#
+            CNL_H_SPED[4] = "DefinitionBlock(\"\", \"SSDT\", 2, \"HACK\", \"I2C\(scope)SPED\", 0)"
             CNL_H_SPED[5] = "{"
             CNL_H_SPED[6] = "    External(_SB_.PCI0.I2C" + scope + ", DeviceObj)"
-            if ExSSCN {
-                CNL_H_SPED[6] += "\n    External(_SB_.PCI0.I2C" + scope + ".XSCN, MethodObj)"
-            }
             CNL_H_SPED[7] = "    External(SSD" + scope + ", IntObj)"
             CNL_H_SPED[8] = "    External(SSH" + scope + ", IntObj)"
             CNL_H_SPED[9] = "    External(SSL" + scope + ", IntObj)"
-            CNL_H_SPED[10] = "    Scope(_SB.PCI0.I2C\(scope))"
+            CNL_H_SPED[10] = "    Scope(\\_SB.PCI0.I2C\(scope))"
             CNL_H_SPED[11] = "    {"
-            CNL_H_SPED[12] = "        Method (PKGX, 3, Serialized)"
+            CNL_H_SPED[12] = #"        If (_OSI ("Darwin"))"#
             CNL_H_SPED[13] = "        {"
-            CNL_H_SPED[14] = "            Name (PKG, Package (0x03)"
+            CNL_H_SPED[14] = "            Method (PKGX, 3, Serialized)"
             CNL_H_SPED[15] = "            {"
-            CNL_H_SPED[16] = "                Zero, "
-            CNL_H_SPED[17] = "                Zero, "
-            CNL_H_SPED[18] = "                Zero"
-            CNL_H_SPED[19] = "            })"
-            CNL_H_SPED[20] = "            Store (Arg0, Index (PKG, Zero))"
-            CNL_H_SPED[21] = "            Store (Arg1, Index (PKG, One))"
-            CNL_H_SPED[22] = "            Store (Arg2, Index (PKG, 0x02))"
-            CNL_H_SPED[23] = "            Return (PKG)"
-            CNL_H_SPED[24] = "        }"
-            CNL_H_SPED[25] = "        Method (SSCN, 0, NotSerialized)"
-            CNL_H_SPED[26] = "        {"
-            if ExSSCN {
-                CNL_H_SPED[27] = #"            If (_OSI ("Darwin"))"#
-                CNL_H_SPED[28] = "            {"
-                CNL_H_SPED[29] = "                Return (PKGX (SSH" + scope + ", SSL" + scope + ", SSD" + scope + "))"
-                CNL_H_SPED[30] = "            }"
-                CNL_H_SPED[31] = "            Else"
-                CNL_H_SPED[32] = "            {"
-                CNL_H_SPED[33] = "                Return (XSCN ())"
-                CNL_H_SPED[34] = "            }"
-            } else {
-                CNL_H_SPED[27] = "            Return (PKGX (SSH" + scope + ", SSL" + scope + ", SSD" + scope + "))"
-            }
-            CNL_H_SPED[35] = "        }"
-            CNL_H_SPED[36] = "        Method (FMCN, 0, NotSerialized)"
-            CNL_H_SPED[37] = "        {"
-            CNL_H_SPED[38] = "            Name (PKG, Package (0x03)"
-            CNL_H_SPED[39] = "            {"
-            CNL_H_SPED[40] = "                0x0101, "
-            CNL_H_SPED[41] = "                0x012C, "
-            CNL_H_SPED[42] = "                0x62"
-            CNL_H_SPED[43] = "            })"
-            CNL_H_SPED[44] = "            Return (PKG)"
-            CNL_H_SPED[45] = "        }"
-            CNL_H_SPED[46] = "    }"
-            CNL_H_SPED[47] = "}"
+            CNL_H_SPED[16] = "                Name (PKG, Package (0x03)"
+            CNL_H_SPED[17] = "                {"
+            CNL_H_SPED[18] = "                    Zero, "
+            CNL_H_SPED[19] = "                    Zero, "
+            CNL_H_SPED[20] = "                    Zero"
+            CNL_H_SPED[21] = "                })"
+            CNL_H_SPED[22] = "                Store (Arg0, Index (PKG, Zero))"
+            CNL_H_SPED[23] = "                Store (Arg1, Index (PKG, One))"
+            CNL_H_SPED[24] = "                Store (Arg2, Index (PKG, 0x02))"
+            CNL_H_SPED[25] = "                Return (PKG)"
+            CNL_H_SPED[26] = "            }"
+            CNL_H_SPED[27] = "            Method (SSCN, 0, NotSerialized)"
+            CNL_H_SPED[28] = "            {"
+            CNL_H_SPED[29] = "                Return (PKGX (SSH" + scope + ", SSL" + scope + ", SSD" + scope + "))"
+            CNL_H_SPED[30] = "            }"
+            CNL_H_SPED[31] = "            Method (FMCN, 0, NotSerialized)"
+            CNL_H_SPED[32] = "            {"
+            CNL_H_SPED[33] = "                Name (PKG, Package (0x03)"
+            CNL_H_SPED[34] = "                {"
+            CNL_H_SPED[35] = "                    0x0101, "
+            CNL_H_SPED[36] = "                    0x012C, "
+            CNL_H_SPED[37] = "                    0x62"
+            CNL_H_SPED[38] = "                })"
+            CNL_H_SPED[39] = "                Return (PKG)"
+            CNL_H_SPED[40] = "            }"
+            CNL_H_SPED[41] = "        }"
+            CNL_H_SPED[42] = "    }"
+            CNL_H_SPED[43] = "}"
+            CNL_H_SPED[44] = ""
+            CNL_H_SPED[45] = ""
+            CNL_H_SPED[46] = ""
+            CNL_H_SPED[47] = ""
             
             let path:String = FolderPath + "/SSDT-I2C\(scope)-SPED.dsl"
             var fileContent:String = ""
