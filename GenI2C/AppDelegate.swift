@@ -10,7 +10,7 @@ import Cocoa
 
 var CPUInfo:String = "", NativeDeviceName:String = "", NativePin = "", isVooLoaded:Bool = false, isNameFound:Bool = false, isPinFound:Bool = false
 var TPAD:String = "", Device:String = "", DSDTFile:String = "", Paranthesesopen:String = "", Paranthesesclose:String = "", DSDTLine:String = "", scope:String = "", Spacing:String = "", APICNAME:String = "", SLAVName:String = "", GPIONAME:String = "", APICPin:String = "", HexTPAD:String = "", BlockBus:String = "", HexBlockBus:String = "", FolderPath:String = "\(NSHomeDirectory())/desktop/I2C-PATCH", BlockSSDT = [String](repeating: "", count: 16), GPI0SSDT = [String](repeating: "", count: 16), ScopeSelect:String = "", RenameFile:String = "", HexI2C:String = "", HexI2X:String = ""
-var ManualGPIO = [String](repeating: "", count: 9), ManualAPIC = [String](repeating: "", count: 7),  ManualSPED = [String](repeating: "", count: 2), CRSInfo = [String](), CNL_H_SPED = [String](repeating: "", count: 47), Code = [String](), lines = [String](), IfLLess = [String](repeating: "", count: 6), IfLEqual = [String](repeating: "", count: 6), If2Brackets = [String](repeating: "", count: 6), MultiScope = [String](repeating: "", count: 6)
+var ManualGPIO = [String](repeating: "", count: 9), ManualAPIC = [String](repeating: "", count: 7),  ManualSPED = [String](repeating: "", count: 2), CRSInfo = [String](), CNL_H_SPED = [String](repeating: "", count: 48), Code = [String](), lines = [String](), IfLLess = [String](repeating: "", count: 6), IfLEqual = [String](repeating: "", count: 6), If2Brackets = [String](repeating: "", count: 6), MultiScope = [String](repeating: "", count: 6)
 var Matched:Bool = false, CRSPatched:Bool = false, ExUSTP:Bool = false, ExSSCN:Bool = false, ExFMCN:Bool = false, ExAPIC:Bool = false, ExSLAV:Bool = false, ExGPIO:Bool = false, CatchSpacing:Bool = false, APICNameLineFound:Bool = false, SLAVNameLineFound:Bool = false, GPIONameLineFound:Bool = false, InterruptEnabled:Bool = false, PollingEnabled:Bool = false, Hetero:Bool = false, BlockI2C:Bool = false, ExI2CM:Bool = false, ExBADR:Bool = false, ExADR0:Bool = false,ExHID2:Bool = false, ExTPID:Bool = false, ExTPLF:Bool = false, ExTPDF:Bool = false, LLess:Bool = false, LEqual:Bool = false, If2BracketsBool:Bool = false, MultiTPAD:Bool = false, MultiScopeBool:Bool = false
 var line:Int = 0, i:Int = 0, n:Int = 0, total:Int = 0, APICPinLine:Int = 0, GPIOPinLine:Int = 0, APICPIN:Int = 0, GPIOPIN:Int = 0, GPIOPIN2:Int = 0, GPIOPIN3:Int = 0, APICNameLine:Int = 0, SLAVNameLine:Int = 0, GPIONAMELine:Int = 0, CheckConbLine:Int = 0, Choice:Int = -1, preChoice:Int = -1, ScopeLine:Int = 0, count:Int = 0, CRSLocation:Int = 0, CheckSLAVLocation:Int = 0, CPUChoice:Int = -1, MultiScopeCount:Int = 0, MultiTPADLineCount = [Int](repeating: 0, count: 6), MultiTPADLineCountIndex:Int = 0, MultiTPADUSRSelect:Int = 0, TargetTPAD:Int = 0
 
@@ -692,7 +692,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
             GPI0SSDT[0] = #"/*"#
             GPI0SSDT[1] = #" * Opencore add SSDT-GPI0 into EFI/OC/ACPI and Integrate in Config.plist. Clover add SSDT-GPI0 into Clover EFI/Clover/ACPI/Patched"#
             GPI0SSDT[2] = #" */"#
-            GPI0SSDT[3] = "DefinitionBlock(\"\", \"SSDT\", 2, \"hack\", \"GPI0\", 0)"
+            GPI0SSDT[3] = "DefinitionBlock(\"\", \"SSDT\", 2, \"HACK\", \"GPI0\", 0)"
             GPI0SSDT[4] = #"{"#
             GPI0SSDT[5] = #"    External (GPEN, FieldUnitObj)"#
             GPI0SSDT[6] = #"    External (GPHD, FieldUnitObj)"#
@@ -844,79 +844,42 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
                     FileManager.default.createFile(atPath: path, contents: nil, attributes: nil)
                 }
                 
-                var RenameCRS = [String](repeating: "", count: 5)
+                var RenameCRS = [String](repeating: "", count: 9)
                 RenameCRS[0] = "/*"
-                RenameCRS[1] = " * Add Rename EFI/Clover/config.plist\n"
+                RenameCRS[1] = " * Add Rename EFI/Clover/config.plist"
                 RenameCRS[2] = " * Find _CRS:          5F 43 52 53"
                 RenameCRS[3] = " * Replace XCRS:       58 43 52 53"
                 RenameCRS[4] = " * Target Bridge " + TPAD + ": " + HexTPAD
+                RenameCRS[5] = " *"
+                RenameCRS[6] = " * Add Rename EFI/OC/config.plist"
+                RenameCRS[7] = " * Use this script to generate valid OpenCore renames:"
+                RenameCRS[8] = " * https://github.com/corpnewt/ACPIRename"
                 
                 var RenameUSTP = [String](repeating: "", count: 3)
                 RenameUSTP[0] = " * "
                 RenameUSTP[1] = " * Find USTP:          55 53 54 50 08"
                 RenameUSTP[2] = " * Replace XSTP:       58 53 54 50 08"
                 
-                var Filehead = [String](repeating: "", count: 36)
-                Filehead[0] = #"DefinitionBlock("", "SSDT", 2, "hack", "I2Cpatch", 0)"#
+                let resBuffer = (InterruptEnabled && (ExGPIO || APICPIN > 47 || APICPIN == 0)) ? GPIONAME : APICNAME
+                
+                var Filehead = [String](repeating: "", count: 9)
+                Filehead[0] = #"DefinitionBlock("", "SSDT", 2, "HACK", "I2CPatch", 0)"#
                 Filehead[1] = "{"
                 Filehead[2] = "    External(_SB.PCI0.I2C" + scope + "." + TPAD + ", DeviceObj)"
+                Filehead[3] = "    External(_SB.PCI0.I2C" + scope + "." + TPAD + ".XCRS, MethodObj)"
                 if CheckSLAVLocation < CRSLocation {
-                    Filehead[3] = "    External(_SB.PCI0.I2C" + scope + "." + TPAD + "." + SLAVName + ", IntObj)"
-                    if (PollingEnabled && ExAPIC && Hetero == false) || APICPIN < 47 && APICPIN != 0 && ExAPIC && Hetero == false {
-                        Filehead[4] = "    External(_SB.PCI0.I2C" + scope + "." + TPAD + "." + APICNAME + ", IntObj)"
+                    Filehead[4] = "    External(_SB.PCI0.I2C" + scope + "." + TPAD + "." + SLAVName + ", IntObj)"
+                    if resBuffer == APICNAME && ExAPIC && !Hetero {
+                        Filehead[5] = "    External(_SB.PCI0.I2C" + scope + "." + TPAD + "." + APICNAME + ", IntObj)"
                     }
-                    if InterruptEnabled && ExGPIO && (APICPIN > 47 || APICPIN == 0 || ExAPIC == false) {
-                        Filehead[5] = "    External(_SB.PCI0.I2C" + scope + "." + TPAD + "." + GPIONAME + ", IntObj)"
+                    if resBuffer == GPIONAME && ExGPIO {
+                        Filehead[6] = "    External(_SB.PCI0.I2C" + scope + "." + TPAD + "." + GPIONAME + ", IntObj)"
                     }
-                }
-                
-                var AddFhLe:Int = 6
-                var AddFhEq:Int = 12
-                var AddFhIf2B:Int = 18
-                
-                for Genindex in 0...5 {
-                    if IfLLess[Genindex] != "" && (IfLLess[Genindex] != "Zero" || IfLLess[Genindex] != "One)") {
-                        Filehead[AddFhLe] = "    External(" + IfLLess[Genindex] + ", FieldUnitObj)"
-                        AddFhLe += 1
-                    }
-                    if IfLEqual[Genindex] != "" && (IfLEqual[Genindex] != "Zero" || IfLEqual[Genindex] != "One)") {
-                        Filehead[AddFhEq] = "    External(" + IfLEqual[Genindex] + ", FieldUnitObj)"
-                        AddFhEq += 1
-                    }
-                    if If2Brackets[Genindex] != "" && (If2Brackets[Genindex] != "Zero" || If2Brackets[Genindex] != "One)") {
-                        Filehead[AddFhIf2B] = "    External(" + If2Brackets[Genindex] + ", FieldUnitObj)"
-                        AddFhIf2B += 1
-                    }
-                }
-                if ExI2CM {
-                    Filehead[24] = "    External(_SB.PCI0.I2C" + scope + ".I2CX, IntObj)"
-                    Filehead[25] = "    External(_SB.PCI0.I2CM, MethodObj)"
-                    Filehead[26] = "    External(_SB.PCI0.I2C" + scope + "." + TPAD + ".BADR, IntObj)"
-                    Filehead[27] = "    External(_SB.PCI0.I2C" + scope + "." + TPAD + ".SPED, IntObj)"
-                }
-                if ExBADR && ExI2CM == false {
-                    Filehead[28] = "    External(_SB.PCI0.I2C" + scope + "." + TPAD + ".BADR, IntObj)"
-                }
-                if ExADR0 {
-                    Filehead[29] = "    External(_SB.PCI0.I2C" + scope + "." + TPAD + ".ADR0, IntObj)"
-                }
-                if ExHID2 {
-                    Filehead[30] = "    External(_SB.PCI0.I2C" + scope + "." + TPAD + ".HID2, IntObj)"
-                }
-                if ExTPID {
-                    Filehead[31] = "    External(_SB.PCI0.I2C" + scope + "." + TPAD + ".TPID, IntObj)"
-                }
-                if ExTPDF {
-                    Filehead[32] = "    External(_SB.PCI0.I2C" + scope + "." + TPAD + ".TPDF, IntObj)"
-                }
-                if ExTPLF {
-                    Filehead[32] += (Filehead[32].isEmpty ? "" : "\n") + "    External(_SB.PCI0.I2C" + scope + "." + TPAD + ".TPLF, IntObj)"
                 }
                 if ExUSTP {
-                    Filehead[33] = "    Name (USTP, One)"
+                    Filehead[7] = "    Name (USTP, One)"
                 }
-                Filehead[34] = "    Scope(_SB.PCI0.I2C" + scope + "." + TPAD + ")"
-                Filehead[35] = "    {"
+                Filehead[8] = "    Scope(_SB.PCI0.I2C" + scope + "." + TPAD + ")\n    {"
                 
                 var fileContent:String = ""
                 for Genindex in 0..<RenameCRS.count {
@@ -959,11 +922,17 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
                         fileContent += ManualAPIC[Genindex] + "\n"
                     }
                 }
-                for Genindex in 0...CRSInfo.count - 2 {
-                    if (CRSInfo[Genindex] != "" && CRSInfo[Genindex] != "\n") || Hetero == false {
-                        fileContent += CRSInfo[Genindex] + "\n"
-                    }
-                }
+                fileContent += "        Method (_CRS, 0, Serialized)  // _CRS: Current Resource Settings\n"
+                fileContent += "        {\n"
+                fileContent += "            If (_OSI (\"Darwin\"))\n"
+                fileContent += "            {\n"
+                fileContent += "                Return (ConcatenateResTemplate (" + SLAVName + ", " + resBuffer + "))\n"
+                fileContent += "            }\n"
+                fileContent += "            Else\n"
+                fileContent += "            {\n"
+                fileContent += "                Return (XCRS ())\n"
+                fileContent += "            }\n"
+                fileContent += "        }\n"
                 fileContent += "    }\n}"
                 try! fileContent.write(toFile: path, atomically: true, encoding: String.Encoding.utf8)
                 iasl(path: path)
@@ -988,6 +957,9 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
                 RenameLabel.string += "    Find SSCN:          53 53 43 4E\n"
                 RenameLabel.string += "    Replace XSCN:       58 53 43 4E\n\n"
             }
+            RenameLabel.string += "    Add Rename EFI/OC/config.plist\n"
+            RenameLabel.string += "    Use ACPIRename to generate valid OpenCore ACPI patches:\n"
+            RenameLabel.string += "    https://github.com/corpnewt/ACPIRename\n\n"
             if PollingEnabled {
                 RenameLabel.string += "    [VoodooI2C Polling Mode Options]\n"
                 RenameLabel.string += "    - Boot-arg (NVRAM -> boot-args): -vi2c-force-polling\n"
@@ -999,7 +971,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
             RenameLabel.string += "    Replace XSTA:       58 53 54 41\n"
             RenameLabel.string += "    Target Bridge \(BlockBus): \(HexBlockBus)\n\n"
         }
-        RenameLabel.string += "Please use the Rename(s) above in the given order\n\n"
+        RenameLabel.string += "Please apply the rename(s) above in the given order.\n\n"
         RenameLabel.string += "++++++++++++++++++++++++++++++++++++++\n\n"
         GenReadme(Rename: RenameLabel.string)
     }
@@ -1030,46 +1002,57 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
                 CNL_H_SPED[2] = " * Replace XSCN:       58 53 43 4E"
                 CNL_H_SPED[3] = " */"
             }
-            CNL_H_SPED[4] = #"DefinitionBlock("", "SSDT", 2, "hack", "I2C-SPED", 0)"#
+            CNL_H_SPED[4] = #"DefinitionBlock("", "SSDT", 2, "HACK", "I2C-SPED", 0)"#
             CNL_H_SPED[5] = "{"
             CNL_H_SPED[6] = "    External(_SB_.PCI0.I2C" + scope + ", DeviceObj)"
+            if ExSSCN {
+                CNL_H_SPED[6] += "\n    External(_SB_.PCI0.I2C" + scope + ".XSCN, MethodObj)"
+            }
             CNL_H_SPED[7] = "    External(SSD" + scope + ", IntObj)"
             CNL_H_SPED[8] = "    External(SSH" + scope + ", IntObj)"
             CNL_H_SPED[9] = "    External(SSL" + scope + ", IntObj)"
             CNL_H_SPED[10] = "    Scope(_SB.PCI0.I2C\(scope))"
             CNL_H_SPED[11] = "    {"
-            CNL_H_SPED[12] = #"       If (_OSI ("Darwin"))"#
+            CNL_H_SPED[12] = "        Method (PKGX, 3, Serialized)"
             CNL_H_SPED[13] = "        {"
-            CNL_H_SPED[14] = "            Method (PKGX, 3, Serialized)"
+            CNL_H_SPED[14] = "            Name (PKG, Package (0x03)"
             CNL_H_SPED[15] = "            {"
-            CNL_H_SPED[16] = "                Name (PKG, Package (0x03)"
-            CNL_H_SPED[17] = "                {"
-            CNL_H_SPED[18] = "                    Zero, "
-            CNL_H_SPED[19] = "                    Zero, "
-            CNL_H_SPED[20] = "                    Zero"
-            CNL_H_SPED[21] = "                })"
-            CNL_H_SPED[22] = "                Store (Arg0, Index (PKG, Zero))"
-            CNL_H_SPED[23] = "                Store (Arg1, Index (PKG, One))"
-            CNL_H_SPED[24] = "                Store (Arg2, Index (PKG, 0x02))"
-            CNL_H_SPED[25] = "                Return (PKG)"
-            CNL_H_SPED[26] = "           }"
-            CNL_H_SPED[27] = "           Method (SSCN, 0, NotSerialized)"
-            CNL_H_SPED[28] = "           {"
-            CNL_H_SPED[29] = "               Return (PKGX (SSH" + scope + ", SSL" + scope + ", SSD" + scope + "))"
-            CNL_H_SPED[30] = "           }"
-            CNL_H_SPED[31] = "           Method (FMCN, 0, NotSerialized)"
-            CNL_H_SPED[32] = "           {"
-            CNL_H_SPED[33] = "               Name (PKG, Package (0x03)"
-            CNL_H_SPED[34] = "               {"
-            CNL_H_SPED[35] = "                   0x0101, "
-            CNL_H_SPED[36] = "                   0x012C, "
-            CNL_H_SPED[37] = "                   0x62"
-            CNL_H_SPED[38] = "               })"
-            CNL_H_SPED[39] = "               Return (PKG)"
-            CNL_H_SPED[40] = "           }"
-            CNL_H_SPED[41] = "       }"
-            CNL_H_SPED[42] = "   }"
-            CNL_H_SPED[43] = "}"
+            CNL_H_SPED[16] = "                Zero, "
+            CNL_H_SPED[17] = "                Zero, "
+            CNL_H_SPED[18] = "                Zero"
+            CNL_H_SPED[19] = "            })"
+            CNL_H_SPED[20] = "            Store (Arg0, Index (PKG, Zero))"
+            CNL_H_SPED[21] = "            Store (Arg1, Index (PKG, One))"
+            CNL_H_SPED[22] = "            Store (Arg2, Index (PKG, 0x02))"
+            CNL_H_SPED[23] = "            Return (PKG)"
+            CNL_H_SPED[24] = "        }"
+            CNL_H_SPED[25] = "        Method (SSCN, 0, NotSerialized)"
+            CNL_H_SPED[26] = "        {"
+            if ExSSCN {
+                CNL_H_SPED[27] = #"            If (_OSI ("Darwin"))"#
+                CNL_H_SPED[28] = "            {"
+                CNL_H_SPED[29] = "                Return (PKGX (SSH" + scope + ", SSL" + scope + ", SSD" + scope + "))"
+                CNL_H_SPED[30] = "            }"
+                CNL_H_SPED[31] = "            Else"
+                CNL_H_SPED[32] = "            {"
+                CNL_H_SPED[33] = "                Return (XSCN ())"
+                CNL_H_SPED[34] = "            }"
+            } else {
+                CNL_H_SPED[27] = "            Return (PKGX (SSH" + scope + ", SSL" + scope + ", SSD" + scope + "))"
+            }
+            CNL_H_SPED[35] = "        }"
+            CNL_H_SPED[36] = "        Method (FMCN, 0, NotSerialized)"
+            CNL_H_SPED[37] = "        {"
+            CNL_H_SPED[38] = "            Name (PKG, Package (0x03)"
+            CNL_H_SPED[39] = "            {"
+            CNL_H_SPED[40] = "                0x0101, "
+            CNL_H_SPED[41] = "                0x012C, "
+            CNL_H_SPED[42] = "                0x62"
+            CNL_H_SPED[43] = "            })"
+            CNL_H_SPED[44] = "            Return (PKG)"
+            CNL_H_SPED[45] = "        }"
+            CNL_H_SPED[46] = "    }"
+            CNL_H_SPED[47] = "}"
             
             let path:String = FolderPath + "/SSDT-I2C\(scope)-SPED.dsl"
             var fileContent:String = ""
