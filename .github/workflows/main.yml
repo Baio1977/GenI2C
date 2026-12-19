@@ -7,6 +7,9 @@ on:
   release:
     types: [published]
 
+permissions:
+  contents: write
+
 jobs:
   build:
     name: Build
@@ -14,55 +17,51 @@ jobs:
     env:
       JOB_TYPE: BUILD
     steps:
-      - uses: actions/checkout@v6.0.2
+      - uses: actions/checkout@v7
+
       - name: Xcodebuild Debug
-        uses: sersoft-gmbh/xcodebuild-action@v4.0.0
+        uses: sersoft-gmbh/xcodebuild-action@v4
         with:
           project: GenI2C.xcodeproj
-          # scheme: # optional
-          # destination: # optional
           configuration: Debug
-          #build-settings: -target GenI2C
           arch: x86_64
           action: build
+
       - name: Xcodebuild Release
-        uses: sersoft-gmbh/xcodebuild-action@v4.0.0
+        uses: sersoft-gmbh/xcodebuild-action@v4
         with:
           project: GenI2C.xcodeproj
-        # destination: # optional
           configuration: Release
-          #build-settings: -target GenI2C
           arch: x86_64
           action: build
-      - name: Prepare release image
+
+      - name: Prepare app folders
         run: |
-           mkdir build/Release-App
-           mv build/Release/GenI2C.app build/Release-App/
-      - name: Prepare debug image
-        run: |
-          mkdir build/Debug-App
+          mkdir -p build/Release-App build/Debug-App
+          mv build/Release/GenI2C.app build/Release-App/
           mv build/Debug/GenI2C.app build/Debug-App/
-      - name: Create DMG image
+
+      - name: Create DMG images
         run: |
           brew install create-dmg
           export VERSION=$(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" build/Release-App/GenI2C.app/Contents/Info.plist)
-          echo $VERSION
-          create-dmg --no-internet-enable --sandbox-safe --window-size 450 450 build/GenI2C-${VERSION}-Debug.dmg build/Debug-App/
-          create-dmg --no-internet-enable --sandbox-safe --window-size 450 450 build/GenI2C-${VERSION}-Release.dmg build/Release-App/
-      - name: Upload app
-        uses: actions/upload-artifact@v7.0.1
+          echo "Building version: $VERSION"
+          create-dmg --no-internet-enable --sandbox-safe --window-size 450 450 "build/GenI2C-${VERSION}-Debug.dmg" build/Debug-App/
+          create-dmg --no-internet-enable --sandbox-safe --window-size 450 450 "build/GenI2C-${VERSION}-Release.dmg" build/Release-App/
+
+      - name: Upload DMG artifacts
+        uses: actions/upload-artifact@v7
         with:
+          name: GenI2C-DMGs
           path: build/*.dmg
-      #- name: Upload to Artifacts
-      #  uses: actions/upload-artifact@v7.0.1
-      #  with:
-      #    name: Artifacts
-      #    path: build/*/*.zip
+          if-no-files-found: error
+
       - name: Upload to Release
         if: github.event_name == 'release'
-        uses: svenstaro/upload-release-action@29e53e917877a24fad85510ded594ab3c9ca12de
+        uses: svenstaro/upload-release-action@2.11.5
         with:
           repo_token: ${{ secrets.GITHUB_TOKEN }}
           file: build/*.dmg
           tag: ${{ github.ref }}
-          file_glob: true     
+          file_glob: true
+          overwrite: true
