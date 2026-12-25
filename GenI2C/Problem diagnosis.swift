@@ -228,43 +228,43 @@ func DiagnosisLog() -> (Bool, Bool, [String]) {
     i = 0
     for line in Log {
         if line.contains("Could not find GPIO controller") {
-            errors[i] = "The GPIO controller enable patch has not been applied."
+            errors[i] = NSLocalizedString("The GPIO controller enable patch has not been applied.", comment: "")
             i += 1
         }
         if line.contains("Pin cannot be used as IRQ") {
-            errors[i] = "The GPIO pin for your device in the DSDT is likely wrong."
+            errors[i] = NSLocalizedString("The GPIO pin for your device in the DSDT is likely wrong.", comment: "")
             i += 1
         }
         if line.contains("Could not get interrupt event source") {
             if line.contains("using polling instead") {
-                errors[i] = "Device works in polling mode"
+                errors[i] = NSLocalizedString("Device works in polling mode", comment: "")
             }else{
-                errors[i] = "Could not find either APIC or GPIO interrupts in your device's DSDT entry."
+                errors[i] = NSLocalizedString("Could not find either APIC or GPIO interrupts in your device's DSDT entry.", comment: "")
             }
             i += 1
         }
         if line.contains("Unknown Synopsys component type: 0xffffffff") {
-            errors[i] = "The I2C controller patch has not been applied."
+            errors[i] = NSLocalizedString("The I2C controller patch has not been applied.", comment: "")
             i += 1
         }
         if line.contains("Found F12 but this protocol is not yet implemented") {
-            errors[i] = "The Synaptics device implements F12 which is not yet supported by VoodooI2CSynaptics."
+            errors[i] = NSLocalizedString("The Synaptics device implements F12 which is not yet supported by VoodooI2CSynaptics.", comment: "")
             i += 1
         }
         if line.contains("cannot be used as IRQ") {
-            errors[i] = "GPIO Pin Out of range"
+            errors[i] = NSLocalizedString("GPIO Pin Out of range", comment: "")
             i += 1
         }
         if line.contains("slave address not acknowledged (7bit mode)") {
-            errors[i] = "Slave Address Error"
+            errors[i] = NSLocalizedString("Slave Address Error", comment: "")
             i += 1
         }
         if line.contains("Could not get controller") {
-            errors[i] = "Could not get controller"
+            errors[i] = NSLocalizedString("Could not get controller", comment: "")
             i += 1
         }
         if line.contains("Warning: Error getting bus config, using defaults where necessary") {
-            errors[i] = "Missing SSCN or FMCN bus speed config"
+            errors[i] = NSLocalizedString("Missing SSCN or FMCN bus speed config", comment: "")
             i += 1
         }
     }

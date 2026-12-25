@@ -1,0 +1,49 @@
+/* 
+  Localizable.strings (Italian)
+  GenI2C
+*/
+"OK" = "OK";
+"Exit" = "Esci";
+"No Device Found" = "Nessun dispositivo trovato";
+"There is no" = "Non è presente alcun";
+" in your DSDT. Please input again or exit" = " nel tuo DSDT. Inserisci nuovamente o esci";
+"Input again" = "Inserisci di nuovo";
+"No native APIC found" = "Nessun APIC nativo trovato";
+"Failed to extract APIC Pin. Please input your APIC Pin in Hex, and start with \"0x\"" = "Impossibile estrarre l'APIC Pin. Inserisci l'APIC Pin in esadecimale iniziando con \"0x\"";
+"Failed to extract I2C Device Path, please select your I2C Device Path:" = "Impossibile estrarre il percorso del dispositivo I2C, seleziona il percorso del tuo dispositivo I2C:";
+"Multiple" = "Multipli";
+" found in the DSDT\nWhich Path is the Correct one?" = " trovati nel DSDT\nQual è il percorso corretto?";
+"Interrupt(APIC)" = "Interrupt (APIC)";
+"Interrupt(GPIO)" = "Interrupt (GPIO)";
+"Polling" = "Polling";
+"Loaded" = "Caricato";
+"Not Loaded" = "Non caricato";
+"nil" = "nessuno";
+"APIC Pin should be between 0x18 and 0x77" = "L'APIC Pin deve essere compreso tra 0x18 e 0x77";
+"Renamed _CRS detected!" = "Rilevato _CRS rinominato!";
+"Please use an error-corrected vanilla DSDT instead!" = "Utilizza invece un DSDT vanilla corretto dagli errori!";
+"Warning" = "Attenzione";
+"This is not a I2C Device!" = "Questo non è un dispositivo I2C!";
+"Report your bug" = "Segnala un bug";
+"Please open a new issue on Github" = "Apri una nuova segnalazione (Issue) su GitHub";
+"1. Opencore Bootloader : Put VoodooI2C and the Satellite into EFI/OC/Kext , generate rename(s) with (https://github.com) and insert in config.plist\n" = "1. Bootloader OpenCore: inserisci VoodooI2C e il relativo Satellite in EFI/OC/Kexts, genera i rename con (https://github.com) e aggiungili nel config.plist\n";
+"2. Clover Bootloader : Put VoodooI2C and the Satellite into Clover/Kexts/Other , place SSDT aml files into Clover/ACPI/patched add insert rename(s) in config.plist\n" = "2. Bootloader Clover: inserisci VoodooI2C e il relativo Satellite in Clover/Kexts/Other, copia i file SSDT .aml in Clover/ACPI/patched e inserisci i rename nel config.plist\n";
+"3.\n\n If you have problems here: https://github.com" = "3.\n\nSe riscontri problemi visita: https://github.com";
+
+/* Terms of Use */
+"Terms of Use" = "Termini di utilizzo";
+"TERMS_OF_USE_BODY" = "QUESTO SOFTWARE *NON* È SUPPORTATO DAL TEAM DI SVILUPPO DI VoodooI2C\n\nNON RICHIEDERE SUPPORTO SU GITHUB ISSUES DI VoodooI2C O NELLA CHAT GITTER DI VoodooI2C UTILIZZANDO INFORMAZIONI GENERATE DA QUESTA APPLICAZIONE (INCLUSI SCREENSHOT, PATCH GENERATE O LOG DI SISTEMA).\n\nNon è garantito che le patch automatiche siano sempre corrette: apri una segnalazione (Issue) se riscontri un bug, le pull request sono molto apprezzate.\n\nQuesto software è rilasciato sotto licenza MIT.";
+"Agree" = "Accetto";
+"Disagree" = "Non accetto";
+
+/* Problem Diagnosis */
+"The GPIO controller enable patch has not been applied." = "La patch di abilitazione del controller GPIO non è stata applicata.";
+"The GPIO pin for your device in the DSDT is likely wrong." = "Il pin GPIO per il tuo dispositivo nel DSDT è probabilmente errato.";
+"Device works in polling mode" = "Il dispositivo funziona in modalità polling";
+"Could not find either APIC or GPIO interrupts in your device's DSDT entry." = "Impossibile trovare interrupt APIC o GPIO nella voce DSDT del dispositivo.";
+"The I2C controller patch has not been applied." = "La patch del controller I2C non è stata applicata.";
+"The Synaptics device implements F12 which is not yet supported by VoodooI2CSynaptics." = "Il dispositivo Synaptics implementa il protocollo F12, non ancora supportato da VoodooI2CSynaptics.";
+"GPIO Pin Out of range" = "Pin GPIO fuori intervallo";
+"Slave Address Error" = "Errore indirizzo Slave";
+"Could not get controller" = "Impossibile ottenere il controller";
+"Missing SSCN or FMCN bus speed config" = "Configurazione velocità bus SSCN o FMCN mancante";
