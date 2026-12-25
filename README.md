@@ -58,5 +58,5 @@ This software is released under the [MIT License](/LICENSE)
 
 ### GenI2C Credits Evolution (2024–2026)
 - Massimiliano [(@mbarbierato)](https://github.com/mbarbierato) — All this was possible.
-- Baio1977 [(@Baio1977)](https://github.com/Baio1977) — Resuming development, OpenCore Bootloader compatibility, `SSDT-TPAD` compilation bug fix, Italian localization, documentation updates, and much more.
+- Baio1977 [(@Baio1977)](https://github.com/Baio1977) — Resuming development, OpenCore Bootloader compatibility, `SSDT-TPAD`- `SSDT-TPNL` compilation bug fix, Italian localization, documentation updates, and much more.
 - Lorys89 [(@Lorys89)](https://github.com/Lorys89) — Development, support, and immense developer qualities.
