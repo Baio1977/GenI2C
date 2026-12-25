@@ -11,7 +11,7 @@
 "2tp-mP-aX6.title" = "Visitaci su GitHub";
 
 /* Class = "NSTextFieldCell"; title = "Device Name:"; ObjectID = "3Db-28-oZ1"; */
-"3Db-28-oZ1.title" = "Nome Dispositivo:";
+"3Db-28-oZ1.title" = "Dispositivo:";
 
 /* Class = "NSMenuItem"; title = "Quit GenI2C"; ObjectID = "4sb-4s-VLi"; */
 "4sb-4s-VLi.title" = "Esci da GenI2C";
@@ -44,7 +44,7 @@
 "CDj-j9-PJU.title" = "Versione VoodooI2C : ";
 
 /* Class = "NSTextFieldCell"; title = "Select your CPU architecture:"; ObjectID = "Csj-k8-FtT"; */
-"Csj-k8-FtT.title" = "Seleziona l'architettura della tua CPU:";
+"Csj-k8-FtT.title" = "Seleziona architettura CPU:";
 
 /* Class = "NSButtonCell"; title = "Back"; ObjectID = "DQu-nz-QzX"; */
 "DQu-nz-QzX.title" = "Indietro";
@@ -65,7 +65,7 @@
 "FKE-Sm-Kum.title" = "Aiuto GenI2C";
 
 /* Class = "NSTextFieldCell"; title = "Choose the mode you'd like to patch"; ObjectID = "FV6-0S-izn"; */
-"FV6-0S-izn.title" = "Scegli la modalità da patchare";
+"FV6-0S-izn.title" = "Scegli modalità di patch";
 
 /* Class = "NSTextFieldCell"; title = "Satellite : "; ObjectID = "GS8-oH-Max"; */
 "GS8-oH-Max.title" = "Satellite : ";
@@ -104,13 +104,13 @@
 "MQd-KJ-3tw.title" = "Indietro";
 
 /* Class = "NSTextFieldCell"; title = "DeviceName : "; ObjectID = "Mlh-cb-Dhv"; */
-"Mlh-cb-Dhv.title" = "Nome Dispositivo : ";
+"Mlh-cb-Dhv.title" = "Dispositivo : ";
 
 /* Class = "NSToolbarItem"; label = "Disassembler"; ObjectID = "N1r-h3-WYy"; */
-"N1r-h3-WYy.label" = "Disassemblatore";
+"N1r-h3-WYy.label" = "Disassembla";
 
 /* Class = "NSToolbarItem"; paletteLabel = "Disassembler"; ObjectID = "N1r-h3-WYy"; */
-"N1r-h3-WYy.paletteLabel" = "Disassemblatore";
+"N1r-h3-WYy.paletteLabel" = "Disassembla";
 
 /* Class = "NSToolbarItem"; label = "About"; ObjectID = "NdC-zt-OfG"; */
 "NdC-zt-OfG.label" = "Info";
@@ -128,7 +128,7 @@
 "Olw-nP-bQN.title" = "Nascondi GenI2C";
 
 /* Class = "NSButtonCell"; title = "CPU Whiskylake to Icelake (Point): CFL,CFL-R,CML,ICL"; ObjectID = "Oww-2F-PAh"; */
-"Oww-2F-PAh.title" = "CPU da Whiskylake a Icelake (Point): CFL,CFL-R,CML,ICL";
+"Oww-2F-PAh.title" = "Whiskylake / Icelake (Point): CFL,CFL-R,CML,ICL";
 
 /* Class = "NSToolbarItem"; label = "Diagnosis"; ObjectID = "P7V-Ww-1rB"; */
 "P7V-Ww-1rB.label" = "Diagnosi";
@@ -167,16 +167,16 @@
 "Vp3-KO-htH.title" = "GenI2C Verbose";
 
 /* Class = "NSToolbarItem"; label = "Information"; ObjectID = "W46-dW-pAS"; */
-"W46-dW-pAS.label" = "Informazioni";
+"W46-dW-pAS.label" = "Info I2C";
 
 /* Class = "NSToolbarItem"; paletteLabel = "Information"; ObjectID = "W46-dW-pAS"; */
-"W46-dW-pAS.paletteLabel" = "Informazioni";
+"W46-dW-pAS.paletteLabel" = "Info I2C";
 
 /* Class = "NSTabViewItem"; label = "Item 3"; ObjectID = "X5W-ld-mUw"; */
 "X5W-ld-mUw.label" = "Elemento 3";
 
 /* Class = "NSBox"; title = "VoodooI2C Information"; ObjectID = "YzL-xq-EYQ"; */
-"YzL-xq-EYQ.title" = "Informazioni VoodooI2C";
+"YzL-xq-EYQ.title" = "Info VoodooI2C";
 
 /* Class = "NSButtonCell"; title = "Diagnosis"; ObjectID = "b1k-od-bti"; */
 "b1k-od-bti.title" = "Diagnosi";
@@ -194,10 +194,10 @@
 "esc-Pi-Nfi.title" = "Stato VoodooI2C : ";
 
 /* Class = "NSButtonCell"; title = "Choose your DSDT file..."; ObjectID = "gtS-qK-5m4"; */
-"gtS-qK-5m4.title" = "Scegli il tuo file DSDT...";
+"gtS-qK-5m4.title" = "Scegli file DSDT...";
 
 /* Class = "NSButtonCell"; title = "Generate patches for this computer"; ObjectID = "gud-Qp-KhU"; */
-"gud-Qp-KhU.title" = "Genera patch per questo computer";
+"gud-Qp-KhU.title" = "Genera patch per questo PC";
 
 /* Class = "NSTabViewItem"; label = "Item 2"; ObjectID = "h9o-BY-Bje"; */
 "h9o-BY-Bje.label" = "Elemento 2";
@@ -245,7 +245,7 @@
 "x8m-Qt-XFJ.title" = "Analisi Log";
 
 /* Class = "NSButtonCell"; title = "Select ACPI table path"; ObjectID = "xHM-jo-bPF"; */
-"xHM-jo-bPF.title" = "Seleziona percorso tabelle ACPI";
+"xHM-jo-bPF.title" = "Seleziona cartella ACPI";
 
 /* Class = "NSButtonCell"; title = "I2C2"; ObjectID = "yhy-fN-UYo"; */
 "yhy-fN-UYo.title" = "I2C2";

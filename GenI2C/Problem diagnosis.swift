@@ -13,34 +13,24 @@ func DiagnosisCPU() -> Bool {
     let pipeCPU = Pipe()
     CPU.standardOutput = pipeCPU
     CPU.launchPath = "/usr/sbin/sysctl"
-    CPU.arguments = ["machdep.cpu.brand_string"]
-    //CPU.waitUntilExit()
+    CPU.arguments = ["-n", "machdep.cpu.brand_string"]
     CPU.launch()
     let CPUdata = pipeCPU.fileHandleForReading.readDataToEndOfFile()
-    let CPUString = String(data: CPUdata, encoding: String.Encoding.utf8)!
-    let CPUInfo = String(CPUString[CPUString.index(CPUString.startIndex, offsetBy: 26)..<CPUString.endIndex])
-    //let CPUModel = CPUInfo.components(separatedBy: " ")[2].components(separatedBy: "-")[1]
-    let CPUModel = CPUInfo.components(separatedBy: " ")[2]
-    if (CPUModel.contains("-")){
-        let CPUModel = CPUModel.components(separatedBy: "-")[1]
-        if CPUInfo.components(separatedBy: " ")[1].contains("Core") {
-            if (String(CPUModel).count > 5){
-                return true;
-            } else {
-                if Int(String(CPUModel[CPUModel.index(CPUModel.startIndex, offsetBy: 0)]))! < 4 {
-                    return false
-                } else {
-                    return true
-                }
+    let CPUString = String(data: CPUdata, encoding: String.Encoding.utf8) ?? ""
+    
+    // Supporta tutte le CPU Intel Core da 4a gen (Haswell) fino a 14a gen (Raptor Lake)
+    if CPUString.contains("Intel") && CPUString.contains("Core") {
+        let tokens = CPUString.components(separatedBy: CharacterSet(charactersIn: " -"))
+        for token in tokens {
+            let digits = token.prefix { $0.isNumber }
+            if digits.count == 5, let gen = Int(digits.prefix(2)) {
+                return gen >= 10 && gen <= 14
+            } else if digits.count == 4, let gen = Int(digits.prefix(1)) {
+                return gen >= 4
             }
-        } else {
-            return false
         }
-    } else {
-        return false
     }
-
-
+    return false
 }
 
 func DiagnosisAppleIntel() -> (Bool, Bool) {
@@ -64,7 +54,7 @@ func DiagnosisAppleIntel() -> (Bool, Bool) {
     let AppleIntelLpssI2CControllerPipe = Pipe()
     AppleIntelLpssI2CController.standardOutput = AppleIntelLpssI2CControllerPipe
     AppleIntelLpssI2CController.launchPath = "/usr/sbin/kextstat"
-    AppleIntelLpssI2CController.arguments = ["-b", "com.apple.driver.AppleIntelLpssI2C"]
+    AppleIntelLpssI2CController.arguments = ["-b", "com.apple.driver.AppleIntelLpssI2CController"]
     //AppleIntelLpssI2CController.waitUntilExit()
     AppleIntelLpssI2CController.launch()
     let AppleIntelLpssI2CControllerData = AppleIntelLpssI2CControllerPipe.fileHandleForReading.readDataToEndOfFile()
