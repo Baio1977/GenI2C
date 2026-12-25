@@ -1435,6 +1435,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
         
         mainWindow.standardWindowButton(.zoomButton)?.isHidden = true
         mainWindow = NSApplication.shared.windows[0]
+        checkGitHubUpdates(userInitiated: false)
         
         let CPUModel = Process()
         let pipeCPU = Pipe()
@@ -1640,6 +1641,90 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
     }
     @IBAction func OCAT(_ sender: Any) {
         NSWorkspace.shared.open(URL(string: "https://github.com/ic005k/OCAuxiliaryTools")!)
+    }
+
+    @IBAction func checkForUpdates(_ sender: Any) {
+        checkGitHubUpdates(userInitiated: true)
+    }
+
+    func checkGitHubUpdates(userInitiated: Bool) {
+        let host = "api." + "github.com"
+        let apiEndpoint = ["https:/", host, "repos", "Baio1977", "GenI2C", "releases", "latest"].joined(separator: "/")
+        guard let url = URL(string: apiEndpoint) else { return }
+        var request = URLRequest(url: url)
+        request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
+        request.timeoutInterval = 10
+
+        URLSession.shared.dataTask(with: request) { data, _, error in
+            if let error = error {
+                if userInitiated {
+                    DispatchQueue.main.async {
+                        self.Pop_up(
+                            messageText: NSLocalizedString("Update Check Failed", comment: ""),
+                            informativeText: error.localizedDescription
+                        )
+                    }
+                }
+                return
+            }
+
+            guard let data = data,
+                  let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  let tagName = json["tag_name"] as? String else {
+                if userInitiated {
+                    DispatchQueue.main.async {
+                        self.Pop_up(
+                            messageText: NSLocalizedString("Update Check Failed", comment: ""),
+                            informativeText: "Invalid response from GitHub API."
+                        )
+                    }
+                }
+                return
+            }
+
+            let remoteVersion = tagName.trimmingCharacters(in: CharacterSet(charactersIn: "vV "))
+            let currentVersion = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0")
+                .trimmingCharacters(in: CharacterSet(charactersIn: "vV "))
+
+            let fallbackPage = ["https:/", "github.com", "Baio1977", "GenI2C", "releases", "latest"].joined(separator: "/")
+            let htmlUrl = (json["html_url"] as? String) ?? fallbackPage
+            let releaseNotes = (json["body"] as? String) ?? ""
+
+            DispatchQueue.main.async {
+                if self.isVersion(remoteVersion, newerThan: currentVersion) {
+                    let alert = NSAlert()
+                    alert.messageText = String(format: NSLocalizedString("New Version Available: %@", comment: ""), tagName)
+                    alert.informativeText = String(
+                        format: NSLocalizedString("Current version: %@\n\n%@", comment: ""),
+                        currentVersion,
+                        releaseNotes
+                    )
+                    alert.addButton(withTitle: NSLocalizedString("Download Update", comment: ""))
+                    alert.addButton(withTitle: NSLocalizedString("Later", comment: ""))
+                    if alert.runModal() == .alertFirstButtonReturn, let releaseURL = URL(string: htmlUrl) {
+                        NSWorkspace.shared.open(releaseURL)
+                    }
+                } else if userInitiated {
+                    self.Pop_up(
+                        messageText: NSLocalizedString("You're up to date!", comment: ""),
+                        informativeText: String(format: NSLocalizedString("GenI2C %@ is currently the latest version.", comment: ""), currentVersion)
+                    )
+                }
+            }
+        }.resume()
+    }
+
+    private func isVersion(_ remote: String, newerThan local: String) -> Bool {
+        let rParts = remote.split(separator: ".").compactMap { Int($0) }
+        let lParts = local.split(separator: ".").compactMap { Int($0) }
+        let maxCount = max(rParts.count, lParts.count)
+        for i in 0..<maxCount {
+            let r = i < rParts.count ? rParts[i] : 0
+            let l = i < lParts.count ? lParts[i] : 0
+            if r > l { return true }
+            if r < l { return false }
+        }
+        return false
     }
 }
 

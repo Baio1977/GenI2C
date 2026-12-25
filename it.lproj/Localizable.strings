@@ -47,3 +47,12 @@
 "Slave Address Error" = "Errore indirizzo Slave";
 "Could not get controller" = "Impossibile ottenere il controller";
 "Missing SSCN or FMCN bus speed config" = "Configurazione velocità bus SSCN o FMCN mancante";
+
+/* Auto-Update */
+"Update Check Failed" = "Controllo aggiornamenti non riuscito";
+"New Version Available: %@" = "Nuova versione disponibile: %@";
+"Current version: %@\n\n%@" = "Versione attuale: %@\n\n%@";
+"Download Update" = "Scarica aggiornamento";
+"Later" = "Più tardi";
+"You're up to date!" = "GenI2C è aggiornato!";
+"GenI2C %@ is currently the latest version." = "GenI2C %@ è già l'ultima versione disponibile.";

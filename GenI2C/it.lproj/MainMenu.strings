@@ -255,3 +255,6 @@
 
 /* Class = "NSButtonCell"; title = "Next"; ObjectID = "zO3-Jt-7ZL"; */
 "zO3-Jt-7ZL.title" = "Avanti";
+
+/* Class = "NSMenuItem"; title = "Check for Updates…"; ObjectID = "BA1-0U-PD1"; */
+"BA1-0U-PD1.title" = "Controlla aggiornamenti…";
