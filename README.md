@@ -1,5 +1,14 @@
-[![](https://img.shields.io/badge/EFI-Release-informational?style=flat&logo=apple&logoColor=white&color=5fb659)](https://github.com/Baio1977/EFI-Varie-Hackintosh)
-[![](https://img.shields.io/badge/Telegram-HackintoshLifeIT-informational?style=flat&logo=telegram&logoColor=white&color=3a4dc9)](https://t.me/HackintoshLife_it)
+<br>
+
+<a href="https://github.com/Baio1977">
+  <img src="https://img.shields.io/badge/Repositories-Baio1977-informational?style=for-the-badge&logo=apple&logoColor=white&color=2ea44f" alt="Repositories" />
+</a>
+<a href="https://t.me/Baio1977">
+  <img src="https://img.shields.io/badge/Telegram-Baio1977-informational?style=for-the-badge&logo=telegram&logoColor=white&color=26A5E4" alt="Telegram" />
+</a>
+<a href="https://paypal.me/Baio1977">
+  <img src="https://img.shields.io/badge/PayPal-Supportami-informational?style=for-the-badge&logo=paypal&logoColor=white&color=00457C" alt="PayPal" />
+</a>
 
 ## Download
 
