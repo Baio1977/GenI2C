@@ -11,6 +11,7 @@ import Cocoa
 var CPUInfo:String = "", NativeDeviceName:String = "", NativePin = "", isVooLoaded:Bool = false, isNameFound:Bool = false, isPinFound:Bool = false
 var PCIRoot:String = "PCI0", GPI0Path:String = "\\_SB.PCI0.GPI0"
 var HasGNUMInINI:Bool = false, GPI0NeedsXSTA:Bool = false, GPI0HasGPEN:Bool = true, GPI0HasGPHD:Bool = true, GPI0ExtraOneVars: [String] = []
+var NeedsSkylakeI2CPowerFix:Bool = false, SkylakeSB1Var:String = "", SkylakeHelperScope:String = "\\_SB.PCI0" 
 var AutoDetectedDevices: [DetectedI2CDevice] = []
 var IsAutoFlowActive: Bool = false
 var TPAD:String = "", Device:String = "", DSDTFile:String = "", Paranthesesopen:String = "", Paranthesesclose:String = "", DSDTLine:String = "", scope:String = "", Spacing:String = "", APICNAME:String = "", SLAVName:String = "", GPIONAME:String = "", APICPin:String = "", HexTPAD:String = "", BlockBus:String = "", HexBlockBus:String = "", FolderPath:String = "\(NSHomeDirectory())/Desktop/GenI2C-Interrupt", BlockSSDT = [String](repeating: "", count: 16), GPI0SSDT = [String](repeating: "", count: 16), ScopeSelect:String = "", RenameFile:String = "", HexI2C:String = "", HexI2X:String = ""
@@ -571,6 +572,58 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
         }
     }
     
+    func detectSkylakeEmptyI2CPowerBug(dslText: String) {
+        NeedsSkylakeI2CPowerFix = false
+        SkylakeSB1Var = ""
+        SkylakeHelperScope = "\\_SB.\(PCIRoot)"
+        guard !scope.isEmpty, !dslText.isEmpty else { return }
+
+        let sb1Candidate = "SB1\(scope)"
+        let smdCandidate = "SMD\(scope)"
+        let hasGETD = dslText.range(of: #"Method\s*\(\s*GETD\b"#, options: .regularExpression) != nil
+        let hasLPD0 = dslText.range(of: #"Method\s*\(\s*LPD0\b"#, options: .regularExpression) != nil
+        let hasLPD3 = dslText.range(of: #"Method\s*\(\s*LPD3\b"#, options: .regularExpression) != nil
+        let hasSB1 = dslText.range(of: "\\b" + NSRegularExpression.escapedPattern(for: sb1Candidate) + "\\b", options: .regularExpression) != nil
+        guard hasGETD && hasLPD0 && hasLPD3 && hasSB1 else { return }
+
+        // Caso 1 (Skylake OEM tipo Acer/ASUS): in PCI mode (SMD<scope> == 0x02) I2C<scope> ha solo _ADR/_DSM senza _PSC/_PS0/_PS3
+        let pciModePattern = "LEqual\\s*\\(\\s*" + NSRegularExpression.escapedPattern(for: smdCandidate) + "\\s*,\\s*0x02\\s*\\)"
+        let hasPciModeWithoutPM = dslText.range(of: pciModePattern, options: .regularExpression) != nil
+
+        // Caso 2: Device (I2C<scope>) completamente privo di _PS0/_PS3/_PSC
+        let allLines = dslText.components(separatedBy: "\n")
+        var i2cLines: [String] = []
+        var capturing = false
+        var sawOpeningBrace = false
+        var braceBalance = 0
+        let i2cPattern = "Device\\s*\\(\\s*I2C" + NSRegularExpression.escapedPattern(for: scope) + "\\s*\\)"
+        for l in allLines {
+            if !capturing && l.range(of: i2cPattern, options: .regularExpression) != nil {
+                capturing = true
+            }
+            if capturing {
+                i2cLines.append(l)
+                let opens = l.filter { $0 == "{" }.count
+                let closes = l.filter { $0 == "}" }.count
+                if opens > 0 { sawOpeningBrace = true }
+                braceBalance += opens - closes
+                if sawOpeningBrace && braceBalance <= 0 {
+                    break
+                }
+            }
+        }
+        let i2cBlock = i2cLines.joined(separator: "\n")
+        let hasPS0 = i2cBlock.range(of: #"Method\s*\(\s*_PS0\b"#, options: .regularExpression) != nil
+        let hasPS3 = i2cBlock.range(of: #"Method\s*\(\s*_PS3\b"#, options: .regularExpression) != nil
+        let hasPSC = i2cBlock.range(of: #"Method\s*\(\s*_PSC\b"#, options: .regularExpression) != nil
+
+        if hasPciModeWithoutPM || (!i2cLines.isEmpty && !hasPS0 && !hasPS3 && !hasPSC) {
+            NeedsSkylakeI2CPowerFix = true
+            SkylakeSB1Var = sb1Candidate
+            verbose(text: "Detected Skylake PCI-mode I2C\(scope) missing _PSC/_PS0/_PS3: injecting power methods with \(sb1Candidate)\n")
+        }
+    }
+
     func preAnalysis() {
         verbose(text: "Start func : preAnalysis()")
         if MultiTPAD {
@@ -935,6 +988,9 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
             } else {
                 verbose(text: "Undefined Situation")
             }
+            if let fullDSL = try? String(contentsOfFile: DSDTFile, encoding: .utf8) {
+                detectSkylakeEmptyI2CPowerBug(dslText: fullDSL)
+            }
             GenSSDT()
             NSWorkspace.shared.selectFile(nil, inFileViewerRootedAtPath: FolderPath)
         }
@@ -1215,10 +1271,15 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
                     if ExTPLF {
                         Filehead[33] += (Filehead[33].isEmpty ? "" : "\n") + "    External(_SB.\(PCIRoot).I2C" + scope + "." + TPAD + ".TPLF, IntObj)"
                     }
-                    if ExUSTP {
-                        Filehead[34] = "    Name (USTP, One)"
+                    if NeedsSkylakeI2CPowerFix && !SkylakeSB1Var.isEmpty {
+                        var skyExt = ""
+                        skyExt += "    External(\(SkylakeHelperScope).GETD, MethodObj)\n"
+                        skyExt += "    External(\(SkylakeHelperScope).LPD0, MethodObj)\n"
+                        skyExt += "    External(\(SkylakeHelperScope).LPD3, MethodObj)\n"
+                        skyExt += "    External(\\SB1\(scope), FieldUnitObj)"
+                        Filehead[34] = skyExt
                     }
-                    Filehead[35] = "    Scope(_SB.\(PCIRoot).I2C" + scope + ")\n    {\n        If (_OSI (\"Darwin\"))\n        {"
+                    Filehead[35] = "    Scope(_SB.\(PCIRoot).I2C" + scope + ")\n    {\n        If (_OSI (\"Darwin\"))\n        {" + (ExUSTP ? "\n            Name (USTP, One)" : "")
                     
                     var fileContent:String = ""
                     for Genindex in 0..<RenameCRS.count {
@@ -1249,6 +1310,26 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
                             }
                         }
                     }
+                    if NeedsSkylakeI2CPowerFix && !SkylakeSB1Var.isEmpty {
+                        fileContent += """
+            Method (_PSC, 0, NotSerialized)  // _PSC: Power State Current
+            {
+                GETD (\(SkylakeSB1Var))
+                Return (Zero)
+            }
+
+            Method (_PS0, 0, NotSerialized)  // _PS0: Power State 0
+            {
+                LPD0 (\(SkylakeSB1Var))
+            }
+
+            Method (_PS3, 0, NotSerialized)  // _PS3: Power State 3
+            {
+                LPD3 (\(SkylakeSB1Var))
+            }
+
+"""
+                    }
                     fileContent += "            Scope(" + TPAD + ")\n            {\n"
                     if CRSInfo.joined().contains("OSYS") {
                         fileContent += "                Name (OSYS, 0x07DC)\n"
@@ -1259,7 +1340,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
                             fileContent += "        " + ManualGPIO[Genindex] + "\n"
                         }
                     }
-                    if ((PollingEnabled && ExAPIC == false && !HasGNUMInINI) || Hetero) {
+                    if ((PollingEnabled && ExAPIC == false && !HasGNUMInINI) || (Hetero && PollingEnabled)) {
                         GenAPIC()
                         for Genindex in 0..<ManualAPIC.count {
                             fileContent += "        " + ManualAPIC[Genindex] + "\n"
