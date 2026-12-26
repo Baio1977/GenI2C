@@ -301,7 +301,10 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
         Paranthesesopen = ""
         Paranthesesclose = ""
         total = 0
-        PCIRoot = (readString!.range(of: #"\bPC00\b"#, options: .regularExpression) != nil) ? "PC00" : "PCI0"
+        if ACPIRename.loadedAMLTables.isEmpty && !ACPIRename.originalDSDTPath.lowercased().hasSuffix(".aml") {
+            ACPIRename.loadedAMLData = nil
+        }
+        PCIRoot = (readString!.range(of: #"Device\s*\(\s*PC00\s*\)"#, options: .regularExpression) != nil) ? "PC00" : "PCI0"
         if readString!.contains("Scope (_SB)\n    {\n        Device (GPI0)") || readString!.contains("Scope (\\_SB)\n    {\n        Device (GPI0)") || readString!.contains("Scope (_SB.GPI0)") || readString!.contains("Scope (\\_SB.GPI0)") {
             GPI0Path = "\\_SB.GPI0"
         } else {
@@ -810,19 +813,35 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
                 GPI0SSDT[0] = "/*\n * Purpose:  Enables the GPIO controller (GPI0) under macOS by setting GPEN = 1 and GPHD = 0 when _OSI(\"Darwin\") is active, allowing VoodooI2C GPIO pinning interrupts to work."
                 GPI0SSDT[1] = " * OpenCore: Place SSDT-GPI0.aml into EFI/OC/ACPI and enable it in config.plist -> ACPI -> Add"
                 GPI0SSDT[2] = " * Clover:   Place SSDT-GPI0.aml into EFI/CLOVER/ACPI/patched\n */"
-                GPI0SSDT[3] = "DefinitionBlock(\"\", \"SSDT\", 2, \"HACK\", \"GPI0\", 0)"
-                GPI0SSDT[4] = #"{"#
-                GPI0SSDT[5] = GPI0HasGPEN ? #"    External (GPEN, FieldUnitObj)"# : ""
-                GPI0SSDT[6] = GPI0HasGPHD ? #"    External (GPHD, FieldUnitObj)"# : ""
-                GPI0SSDT[7] = #"    Scope (\)"#
-                GPI0SSDT[8] = #"    {"#
-                GPI0SSDT[9] = #"        If (_OSI ("Darwin"))"#
-                GPI0SSDT[10] = #"        {"#
-                GPI0SSDT[11] = GPI0HasGPEN ? #"            If (CondRefOf (GPEN)) { GPEN = One }"# : ""
-                GPI0SSDT[12] = GPI0HasGPHD ? #"            If (CondRefOf (GPHD)) { GPHD = Zero }"# : ""
-                GPI0SSDT[13] = #"        }"#
-                GPI0SSDT[14] = #"    }"#
-                GPI0SSDT[15] = #"}"#
+                if !GPI0HasGPEN && !GPI0HasGPHD {
+                    GPI0SSDT[3] = "DefinitionBlock(\"\", \"SSDT\", 2, \"HACK\", \"GPI0\", 0)"
+                    GPI0SSDT[4] = #"{"#
+                    GPI0SSDT[5] = "    External (\(GPI0Path), DeviceObj)"
+                    GPI0SSDT[6] = "    Scope (\(GPI0Path))"
+                    GPI0SSDT[7] = #"    {"#
+                    GPI0SSDT[8] = #"        Method (_STA, 0, NotSerialized)"#
+                    GPI0SSDT[9] = #"        {"#
+                    GPI0SSDT[10] = #"            If (_OSI ("Darwin")) { Return (0x0F) }"#
+                    GPI0SSDT[11] = #"            Return (Zero)"#
+                    GPI0SSDT[12] = #"        }"#
+                    GPI0SSDT[13] = #"    }"#
+                    GPI0SSDT[14] = #"}"#
+                    GPI0SSDT[15] = ""
+                } else {
+                    GPI0SSDT[3] = "DefinitionBlock(\"\", \"SSDT\", 2, \"HACK\", \"GPI0\", 0)"
+                    GPI0SSDT[4] = #"{"#
+                    GPI0SSDT[5] = GPI0HasGPEN ? #"    External (GPEN, FieldUnitObj)"# : ""
+                    GPI0SSDT[6] = GPI0HasGPHD ? #"    External (GPHD, FieldUnitObj)"# : ""
+                    GPI0SSDT[7] = #"    Scope (\)"#
+                    GPI0SSDT[8] = #"    {"#
+                    GPI0SSDT[9] = #"        If (_OSI ("Darwin"))"#
+                    GPI0SSDT[10] = #"        {"#
+                    GPI0SSDT[11] = GPI0HasGPEN ? #"            If (CondRefOf (GPEN)) { GPEN = One }"# : ""
+                    GPI0SSDT[12] = GPI0HasGPHD ? #"            If (CondRefOf (GPHD)) { GPHD = Zero }"# : ""
+                    GPI0SSDT[13] = #"        }"#
+                    GPI0SSDT[14] = #"    }"#
+                    GPI0SSDT[15] = #"}"#
+                }
                 var SSDT:String = ""
                 try! FileManager.default.createDirectory(atPath: FolderPath, withIntermediateDirectories: true, attributes: nil)
                 let path:String = FolderPath + "/SSDT-GPI0.dsl"
@@ -970,7 +989,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
                     RenameCRS[4] = " * Target Bridge " + TPAD + ": " + HexTPAD
                     RenameCRS[5] = " *"
                     RenameCRS[6] = " * Add Rename EFI/OC/config.plist (ACPI -> Patch)"
-                    if let dsdtBin = ACPIRename.compileDSLIfNeeded(dslPath: DSDTFile),
+                    if let dsdtBin = ACPIRename.compileDSLIfNeeded(dslPath: DSDTFile, deviceHint: TPAD),
                        let pCRS = ACPIRename.generateUniqueRename(dsdtData: dsdtBin, target: "_CRS", replacement: "XCRS", deviceHint: TPAD, acpiBasePath: "\\_SB.\(PCIRoot).I2C\(scope).\(TPAD)") {
                         RenameCRS[7] = " * Comment: \(pCRS.comment)" + (pCRS.base.isEmpty ? "" : "\n * Base: \(pCRS.base)")
                         RenameCRS[8] = " * Find: \(pCRS.findHex) | Replace: \(pCRS.replaceHex)"
@@ -1137,15 +1156,17 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
                 }
                 RenameLabel.string += "    Add Rename EFI/OC/config.plist (ACPI -> Patch)\n"
                 var ocPatches: [ACPIRenamePatch] = []
-                if let dsdtBin = ACPIRename.compileDSLIfNeeded(dslPath: DSDTFile) {
-                    if needsCRSRename,
-                       let pCRS = ACPIRename.generateUniqueRename(dsdtData: dsdtBin, target: "_CRS", replacement: "XCRS", deviceHint: TPAD, acpiBasePath: "\\_SB.\(PCIRoot).I2C\(scope).\(TPAD)") {
-                        ocPatches.append(pCRS)
-                    }
-                    if InterruptEnabled && GPI0NeedsXSTA && ExGPIO && (APICPIN > 47 || (APICPIN == 0 && ExAPIC)),
-                       let pSTA = ACPIRename.generateUniqueRename(dsdtData: dsdtBin, target: "_STA", replacement: "XSTA", deviceHint: "GPI0") {
-                        ocPatches.append(pSTA)
-                    }
+                if needsCRSRename,
+                   let dsdtBin = ACPIRename.compileDSLIfNeeded(dslPath: DSDTFile, deviceHint: TPAD),
+                   let pCRS = ACPIRename.generateUniqueRename(dsdtData: dsdtBin, target: "_CRS", replacement: "XCRS", deviceHint: TPAD, acpiBasePath: "\\_SB.\(PCIRoot).I2C\(scope).\(TPAD)") {
+                    ocPatches.append(pCRS)
+                }
+                if InterruptEnabled && GPI0NeedsXSTA && ExGPIO && (APICPIN > 47 || (APICPIN == 0 && ExAPIC)),
+                   let gpi0Bin = ACPIRename.compileDSLIfNeeded(dslPath: DSDTFile, deviceHint: "GPI0"),
+                   let pSTA = ACPIRename.generateUniqueRename(dsdtData: gpi0Bin, target: "_STA", replacement: "XSTA", deviceHint: "GPI0", acpiBasePath: GPI0Path) {
+                    ocPatches.append(pSTA)
+                }
+                if let dsdtBin = ACPIRename.compileDSLIfNeeded(dslPath: DSDTFile, deviceHint: TPAD) {
                     if ExUSTP && BlockI2C == false,
                        let pUSTP = ACPIRename.generateUniqueRename(dsdtData: dsdtBin, target: "USTP", replacement: "XSTP", isNameOp: true) {
                         ocPatches.append(pUSTP)
@@ -1155,7 +1176,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
                     }
                 }
                 if ocPatches.isEmpty && needsCRSRename {
-                    let hasAML = (ACPIRename.compileDSLIfNeeded(dslPath: DSDTFile)?.count ?? 0) > 0
+                    let hasAML = (ACPIRename.compileDSLIfNeeded(dslPath: DSDTFile, deviceHint: TPAD)?.count ?? 0) > 0
                     RenameLabel.string += "    - Note: No unique _CRS method found for \(TPAD) in DSDT (AML loaded: \(hasAML)). Check if \(TPAD) is defined in an external SSDT.\n\n"
                 }
                 for p in ocPatches {

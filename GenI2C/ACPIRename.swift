@@ -12,7 +12,7 @@ struct ACPIRenamePatch {
 
 class ACPIRename {
     static var loadedAMLData: Data? = nil
-    static var didAttemptCompile: Bool = false
+    static var snippetCache: [String: Data] = [:]
     static var loadedAMLTables: [String: Data] = [:]
     static var originalDSDTPath: String = ""
 
@@ -81,7 +81,7 @@ class ACPIRename {
     static func registerInputPaths(paths: [String]) -> String? {
         guard !paths.isEmpty else { return nil }
         loadedAMLData = nil
-        didAttemptCompile = false
+        snippetCache.removeAll()
         loadedAMLTables.removeAll()
         originalDSDTPath = paths[0]
 
@@ -184,8 +184,10 @@ class ACPIRename {
         return mergedDSL
     }
 
-    static func compileDSLIfNeeded(dslPath: String) -> Data? {
+    static func compileDSLIfNeeded(dslPath: String, deviceHint: String = "") -> Data? {
         if let cached = loadedAMLData, cached.count > 36 { return cached }
+        let cacheKey = deviceHint.isEmpty ? "__DEFAULT__" : deviceHint
+        if let snip = snippetCache[cacheKey], snip.count > 36 { return snip }
         for candidateBase in [originalDSDTPath, dslPath] where !candidateBase.isEmpty {
             let baseNoExt = URL(fileURLWithPath: candidateBase).deletingPathExtension().path
             for ext in ["aml", "AML"] {
@@ -207,8 +209,12 @@ class ACPIRename {
             var snippetLines: [String] = []
             var capturing = false
             var braceBalance = 0
+            let cleanHint = String(deviceHint.trimmingCharacters(in: .whitespacesAndNewlines).suffix(4))
+            let devPattern = cleanHint.isEmpty
+                ? #"Device\s*\(\s*(TPD|TPL|ELAN|SYNA|ALPS)[0-9A-Z]\s*\)"#
+                : "Device\\s*\\(\\s*" + NSRegularExpression.escapedPattern(for: cleanHint) + "\\s*\\)"
             for l in lines {
-                if !capturing && l.range(of: #"Device\s*\(\s*(TPD|TPL|ELAN|SYNA|ALPS)[0-9A-Z]\s*\)"#, options: .regularExpression) != nil {
+                if !capturing && l.range(of: devPattern, options: .regularExpression) != nil {
                     capturing = true
                 }
                 if capturing {
@@ -237,7 +243,7 @@ class ACPIRename {
                 if FileManager.default.fileExists(atPath: tempAML),
                    let data = try? Data(contentsOf: URL(fileURLWithPath: tempAML)),
                    data.count > 36 {
-                    loadedAMLData = data
+                    snippetCache[cacheKey] = data
                     return data
                 }
             }
