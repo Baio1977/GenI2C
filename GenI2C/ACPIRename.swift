@@ -211,7 +211,7 @@ class ACPIRename {
             var braceBalance = 0
             let cleanHint = String(deviceHint.trimmingCharacters(in: .whitespacesAndNewlines).suffix(4))
             let devPattern = cleanHint.isEmpty
-                ? #"Device\s*\(\s*(TPD|TPL|ELAN|SYNA|ALPS)[0-9A-Z]\s*\)"#
+                ? #"Device\s*\(\s*(TPD|TPL|TPA|TPN|ETP|TCP|STP|PTP|ELA|SYN|ALP|ATM|FTE|SHU)[0-9A-Z]\s*\)"#
                 : "Device\\s*\\(\\s*" + NSRegularExpression.escapedPattern(for: cleanHint) + "\\s*\\)"
             for l in lines {
                 if !capturing && l.range(of: devPattern, options: .regularExpression) != nil {

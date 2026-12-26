@@ -378,13 +378,32 @@
                                                                     <menu key="menu" id="dev-Men-UpB">
                                                                         <items>
                                                                             <menuItem title="Common ACPI Names..." state="on" enabled="NO" id="dev-Itm-000"/>
-                                                                            <menuItem title="TPD0 (Dell / HP / Lenovo / Acer)" toolTip="Most common I2C Touchpad ACPI name (e.g. Dell XPS, Inspiron, Latitude, Lenovo ThinkPad/IdeaPad)" id="dev-Itm-001"/>
-                                                                            <menuItem title="TPAD (ASUS / Lenovo / Tongfang)" toolTip="Common on ASUS ZenBook/VivoBook, Lenovo and Clevo/Tongfang laptops (e.g. I2C0 -&gt; TPAD@1)" id="dev-Itm-002"/>
-                                                                            <menuItem title="TPNL (Touchscreen / Secondary I2C)" toolTip="Common for I2C Touchscreens or secondary HID panels (e.g. I2C1 -&gt; TPNL@1)" id="dev-Itm-003"/>
-                                                                            <menuItem title="ETPD (ELAN Touchpad)" toolTip="Used by some ASUS/MSI/Acer DSDTs for ELAN I2C trackpads" id="dev-Itm-004"/>
+                                                                            <menuItem title="TPD0 (Dell / HP / Lenovo / Acer)" toolTip="Most common I2C Touchpad ACPI name (Dell XPS/Inspiron, Lenovo ThinkPad/IdeaPad, Acer, HP)" id="dev-Itm-001"/>
+                                                                            <menuItem title="TPD1 (Secondary I2C Touchpad / Dell / Lenovo)" toolTip="Secondary or alternate I2C Touchpad ACPI device name" id="dev-Itm-008"/>
+                                                                            <menuItem title="TPD2 (I2C Touchpad Bus 2)" toolTip="I2C Touchpad device on bus 2 or alternate OEM configuration" id="dev-Itm-009"/>
+                                                                            <menuItem title="TPD3 (I2C Touchpad Bus 3)" toolTip="I2C Touchpad device on bus 3 or alternate OEM configuration" id="dev-Itm-010"/>
+                                                                            <menuItem title="TPD4 (I2C Touchpad Bus 4)" toolTip="I2C Touchpad device on bus 4 or alternate OEM configuration" id="dev-Itm-011"/>
+                                                                            <menuItem isSeparatorItem="YES" id="dev-Sep-001"/>
+                                                                            <menuItem title="TPL0 (ThinkPad / HP / Huawei / Xiaomi)" toolTip="Used on ThinkPad X1 Tablet, HP, Huawei MateBook and Xiaomi laptops" id="dev-Itm-007"/>
+                                                                            <menuItem title="TPL1 (Touchscreen / Stylus / Secondary HID)" toolTip="Common ACPI name for I2C Touchscreens and digitizers (Dell, Lenovo, ASUS)" id="dev-Itm-012"/>
+                                                                            <menuItem title="TPL2 (Secondary Touchscreen / HID)" toolTip="Secondary I2C Touchscreen or pen digitizer device" id="dev-Itm-013"/>
+                                                                            <menuItem title="TPL3 (I2C HID Device 3)" toolTip="Additional I2C HID panel or touchscreen device" id="dev-Itm-014"/>
+                                                                            <menuItem title="TPL4 (I2C HID Device 4)" toolTip="Additional I2C HID panel or touchscreen device" id="dev-Itm-015"/>
+                                                                            <menuItem isSeparatorItem="YES" id="dev-Sep-002"/>
+                                                                            <menuItem title="TPAD (ASUS / Lenovo / Tongfang / Clevo)" toolTip="Common on ASUS ZenBook/VivoBook, Lenovo and Clevo/Tongfang laptops" id="dev-Itm-002"/>
+                                                                            <menuItem title="TPDE (Dell / HP Precision Touchpad)" toolTip="Used on select Dell Latitude/Precision and HP EliteBook DSDTs" id="dev-Itm-016"/>
+                                                                            <menuItem title="TPNL (Touchscreen / Secondary Panel)" toolTip="Common for I2C Touchscreens or secondary HID panels" id="dev-Itm-003"/>
+                                                                            <menuItem title="ETPD (ELAN Touchpad)" toolTip="Used by ASUS/MSI/Acer DSDTs for ELAN I2C trackpads" id="dev-Itm-004"/>
+                                                                            <menuItem title="TCPD (Touchpad Controller Device)" toolTip="Used on select Lenovo/HP/Acer I2C touchpad configurations" id="dev-Itm-017"/>
+                                                                            <menuItem title="STPD (Synaptics / Secondary Touchpad)" toolTip="Used on select OEM DSDTs for Synaptics I2C trackpads" id="dev-Itm-018"/>
+                                                                            <menuItem title="PTPD (Precision Touchpad Device)" toolTip="Used on select Windows Precision Touchpad DSDTs" id="dev-Itm-019"/>
+                                                                            <menuItem isSeparatorItem="YES" id="dev-Sep-003"/>
                                                                             <menuItem title="ELAN (ELAN HID Device)" toolTip="Used when the DSDT names the device directly ELAN" id="dev-Itm-005"/>
                                                                             <menuItem title="SYNA (Synaptics Touchpad)" toolTip="Used when the DSDT names the device directly SYNA" id="dev-Itm-006"/>
-                                                                            <menuItem title="TPL0 (Touchpad / Legacy I2C)" toolTip="Used on some HP, Huawei MateBook and Xiaomi laptops" id="dev-Itm-007"/>
+                                                                            <menuItem title="ALPS (Alps Alpine Touchpad)" toolTip="Used on laptops with Alps I2C trackpads (Dell, Toshiba, Fujitsu)" id="dev-Itm-020"/>
+                                                                            <menuItem title="ATML (Atmel maXTouch)" toolTip="Used for Atmel maXTouch touchscreens and trackpads" id="dev-Itm-021"/>
+                                                                            <menuItem title="FTE0 (ASUS FocalTech Touchpad)" toolTip="Used on select ASUS laptops with FocalTech I2C touchpads" id="dev-Itm-022"/>
+                                                                            <menuItem title="SHUB (I2C Sensor Hub)" toolTip="Used on 2-in-1 tablets/convertibles for I2C HID Sensor Hub" id="dev-Itm-023"/>
                                                                         </items>
                                                                     </menu>
                                                                 </popUpButtonCell>
