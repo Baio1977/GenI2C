@@ -1,0 +1,19 @@
+name: "💡 Feature / DSDT Support Request"
+description: "Richiedi una nuova funzione o supporto per un nuovo controller I2C / Request a feature or DSDT support"
+title: "[Request]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: request
+    attributes:
+      label: "What would you like to add or support? / Cosa vorresti aggiungere?"
+      placeholder: "Descrivi la funzione richiesta o il controller/dispositivo I2C..."
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: "Additional context / DSDT sample (Optional)"
+      placeholder: "Allega eventuali file DSDT/IOReg o dettagli tecnici..."
+    validations:
+      required: false
