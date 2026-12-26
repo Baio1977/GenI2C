@@ -1,4 +1,5 @@
 import Foundation
+import IOKit
 
 struct ACPIRenamePatch {
     let comment: String
@@ -12,6 +13,33 @@ struct ACPIRenamePatch {
 class ACPIRename {
     static var loadedAMLData: Data? = nil
     static var originalDSDTPath: String = ""
+
+    static func extractLiveDSDT() -> String? {
+        let entry = IORegistryEntryFromPath(kIOMasterPortDefault, "IOService:/AppleACPIPlatformExpert")
+        guard entry != 0 else { return nil }
+        defer { IOObjectRelease(entry) }
+        guard let tables = IORegistryEntryCreateCFProperty(entry, "ACPI Tables" as CFString, kCFAllocatorDefault, 0)?.takeRetainedValue() as? [String: Data],
+              let dsdtData = tables["DSDT"], dsdtData.count > 36 else { return nil }
+        let tempAML = NSTemporaryDirectory() + "GenI2C_Live_DSDT.aml"
+        let tempDSL = NSTemporaryDirectory() + "GenI2C_Live_DSDT.dsl"
+        try? FileManager.default.removeItem(atPath: tempAML)
+        try? FileManager.default.removeItem(atPath: tempDSL)
+        do {
+            try dsdtData.write(to: URL(fileURLWithPath: tempAML))
+        } catch {
+            return nil
+        }
+        loadedAMLData = dsdtData
+        originalDSDTPath = tempAML
+        if let iaslPath = Bundle.main.path(forResource: "iasl", ofType: nil) {
+            let task = Process()
+            task.launchPath = iaslPath
+            task.arguments = ["-p", tempDSL, "-d", tempAML]
+            task.launch()
+            task.waitUntilExit()
+        }
+        return FileManager.default.fileExists(atPath: tempDSL) ? tempDSL : nil
+    }
 
     static func registerInputFile(path: String) -> String {
         originalDSDTPath = path

@@ -170,29 +170,62 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
         })
     }
     
+    @IBAction func Gen4ThisComputerAction(_ sender: NSButton) {
+        if sender.state == .on {
+            if DSDTFile.isEmpty || DSDTPath.stringValue.hasPrefix("Live BIOS DSDT") {
+                if let liveDSL = ACPIRename.extractLiveDSDT() {
+                    DSDTFile = liveDSL
+                    DSDTPath.stringValue = "Live BIOS DSDT (\(NativeDeviceName))"
+                    Next1.isEnabled = true
+                    verbose(text: "Extracted Live BIOS DSDT: \(liveDSL)\n")
+                } else {
+                    sender.state = .off
+                    Pop_up(messageText: NSLocalizedString("Warning", comment: ""), informativeText: "Unable to extract Live BIOS DSDT. Please select a DSDT file manually.")
+                }
+            } else {
+                Next1.isEnabled = true
+            }
+        } else {
+            if DSDTPath.stringValue.hasPrefix("Live BIOS DSDT") {
+                DSDTFile = ""
+                DSDTPath.stringValue = ""
+                ACPIRename.loadedAMLData = nil
+                ACPIRename.originalDSDTPath = ""
+                Next1.isEnabled = false
+            }
+        }
+    }
+
     @IBAction func Next1(_ sender: Any) {
         if Gen4ThisComputer.state.rawValue == 0 {
             TabView.selectNextTabViewItem(Any?.self)
         } else {
+            if DSDTFile.isEmpty, let liveDSL = ACPIRename.extractLiveDSDT() {
+                DSDTFile = liveDSL
+                DSDTPath.stringValue = "Live BIOS DSDT (\(NativeDeviceName))"
+            }
             TPAD = NativeDeviceName
             Device = "Device (\(TPAD))"
             HexTPAD = Data(TPAD.utf8).map{String(format: "%02x", $0)}.joined()
-            let CPUModel = CPUInfo.components(separatedBy: " ")[2].components(separatedBy: "-")[1]
-            if CPUModel[CPUModel.index(CPUModel.startIndex, offsetBy: 0)] == "6" {
+            let cleanCPU = CPUInfo.trimmingCharacters(in: .whitespacesAndNewlines)
+            var CPUModel = ""
+            if let range = cleanCPU.range(of: #"i[3579]-([0-9]{4,5}[A-Z0-9]*)"#, options: .regularExpression) {
+                let token = String(cleanCPU[range])
+                if let dash = token.firstIndex(of: "-") {
+                    CPUModel = String(token[token.index(after: dash)...])
+                }
+            }
+            if CPUModel.hasPrefix("6") {
                 CPUChoice = 0
-            } else if CPUModel[CPUModel.index(CPUModel.startIndex, offsetBy: 0)] == "7" {
+            } else if CPUModel.hasPrefix("7") {
                 CPUChoice = 1
-            } else if CPUModel[CPUModel.index(CPUModel.startIndex, offsetBy: 0)] == "8" {
-                if CPUModel.count == 5 {
-                    if CPUModel[CPUModel.index(CPUModel.startIndex, offsetBy: 4)] == "H" {
-                        CPUChoice = 1
-                    } else if CPUModel[CPUModel.index(CPUModel.startIndex, offsetBy: 4)] == "U" {
-                        CPUChoice = 2
-                    } else {
-                        IssueLabel.stringValue += "This CPU Model (\(CPUInfo)) is not supported\n"
-                    }
+            } else if CPUModel.hasPrefix("8") {
+                if CPUModel.hasSuffix("H") {
+                    CPUChoice = 1
+                } else if CPUModel.hasSuffix("U") {
+                    CPUChoice = 2
                 } else {
-                    IssueLabel.stringValue += "This CPU Model (\(CPUInfo)) is not supported\n"
+                    IssueLabel.stringValue += "This CPU Model (\(cleanCPU)) is not supported\n"
                 }
             } else if CPUModel.count >= 5, let gen = Int(CPUModel.prefix(2)), gen >= 10 && gen <= 14 {
                 if CPUModel.hasSuffix("U") || CPUModel.hasSuffix("P") || CPUModel.contains("G") {
@@ -201,7 +234,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
                     CPUChoice = 1
                 }
             } else {
-                IssueLabel.stringValue += "This CPU Model (\(CPUInfo)) is not supported\n"
+                IssueLabel.stringValue += "This CPU Model (\(cleanCPU)) is not supported\n"
             }
             Countline()
         }
@@ -485,10 +518,6 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
                     let HEXPIN = String(Code[GPIOPinLine][index1..<Code[GPIOPinLine].endIndex])
                     GPIOPIN = Int(strtoul(HEXPIN, nil, 16))
                     verbose(text: "GPIO Pin \(GPIOPIN)\n")
-                    if GPIOPIN == 0 {
-                        ExGPIO = false
-                        verbose(text: "Dynamic 0x0000 GPIO pin detected, treating as non-static GPIO\n")
-                    }
                 }
                 if Code[i].contains("Interrupt (ResourceConsumer") {
                     if ExAPIC == true {
@@ -1465,7 +1494,50 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
         NSWorkspace.shared.open(URL(string: "https://github.com/Baio1977/GenI2C/issues")!)
     }
     
+    func updateDockIconWithVersionBadge() {
+        let ver = (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? "2.0"
+        let labelText = "V\(ver)"
+        let baseIcon = NSApplication.shared.applicationIconImage ?? NSWorkspace.shared.icon(forFile: Bundle.main.bundlePath)
+        let size = NSSize(width: 512, height: 512)
+        let badged = NSImage(size: size, flipped: false) { rect in
+            baseIcon.draw(in: rect, from: .zero, operation: .sourceOver, fraction: 1.0)
+
+            let font = NSFont.systemFont(ofSize: 108, weight: .heavy)
+            let attrs: [NSAttributedString.Key: Any] = [
+                .font: font,
+                .foregroundColor: NSColor.white
+            ]
+            let attrStr = NSAttributedString(string: labelText, attributes: attrs)
+            let textSize = attrStr.size()
+            let padX: CGFloat = 34
+            let padY: CGFloat = 14
+            let badgeW = textSize.width + padX * 2
+            let badgeH = textSize.height + padY * 2
+            let margin: CGFloat = 20
+            let badgeRect = NSRect(x: rect.width - badgeW - margin, y: margin, width: badgeW, height: badgeH)
+
+            let path = NSBezierPath(roundedRect: badgeRect, xRadius: badgeH / 2.2, yRadius: badgeH / 2.2)
+            NSColor(calibratedRed: 0.90, green: 0.10, blue: 0.12, alpha: 1.0).setFill()
+            path.fill()
+            NSColor.white.setStroke()
+            path.lineWidth = 7
+            path.stroke()
+
+            let textRect = NSRect(
+                x: badgeRect.origin.x + (badgeRect.width - textSize.width) / 2,
+                y: badgeRect.origin.y + (badgeRect.height - textSize.height) / 2,
+                width: textSize.width,
+                height: textSize.height
+            )
+            attrStr.draw(in: textRect)
+            return true
+        }
+        NSApplication.shared.applicationIconImage = badged
+        NSApp.dockTile.display()
+    }
+
     func applicationDidFinishLaunching(_ aNotification: Notification) {
+        updateDockIconWithVersionBadge()
         // Insert code here to initialize your application
         let attention = NSAlert()
         attention.messageText = NSLocalizedString("Terms of Use", comment: "")

@@ -310,6 +310,9 @@
                                                                 </textFieldCell>
                                                             </textField>
                                                             <button verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="yt7-la-tCu">
+                                                    <connections>
+                                                        <action selector="Gen4ThisComputerAction:" target="Voe-Tx-rLC" id="act-33e8ef89"/>
+                                                    </connections>
                                                                 <rect key="frame" x="18" y="240" width="238" height="18"/>
                                                                 <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
                                                                 <buttonCell key="cell" type="check" title="Generate patches for this computer" bezelStyle="regularSquare" imagePosition="left" enabled="NO" inset="2" id="gud-Qp-KhU">
