@@ -143,6 +143,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
                     APICPIN = Int(strtoul(APICPin, nil, 16))
                     verbose(text: "APIC Pin you input is \(APICPin)\n")
                 } else {
+                    alert.buttons[0].isEnabled = false
                     Warning.stringValue = NSLocalizedString("APIC Pin should be between 0x18 and 0x77", comment: "")
                 }
             } else {
@@ -155,24 +156,22 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
     
     @IBAction func SelectDSDTButtom(_ sender: Any) {
         let openPanel:NSOpenPanel = NSOpenPanel()
-        openPanel.canChooseDirectories = false
+        openPanel.canChooseDirectories = true
         openPanel.canChooseFiles = true
-        openPanel.allowedFileTypes = ["dsl", "asl"]
-        openPanel.allowsMultipleSelection = false
+        openPanel.allowedFileTypes = ["aml", "dsl", "asl"]
+        openPanel.allowsMultipleSelection = true
         openPanel.orderFrontRegardless()
         openPanel.beginSheetModal(for: window, completionHandler: {result in
             if (result == NSApplication.ModalResponse.OK)
             {
-                let selectedURL = openPanel.urls[0]
+                let paths = openPanel.urls.map { $0.path }
                 openPanel.close()
-                let selectedPath = selectedURL.path
-                ACPIRename.loadedAMLData = nil
-                ACPIRename.loadedAMLTables.removeAll()
-                ACPIRename.originalDSDTPath = selectedPath
-                DSDTFile = selectedPath
-                self.DSDTPath.stringValue = selectedPath
-                self.verbose(text: "\(selectedPath)\n")
-                self.Next1.isEnabled = true
+                if let registered = ACPIRename.registerInputPaths(paths: paths) {
+                    DSDTFile = registered
+                    self.DSDTPath.stringValue = paths.count == 1 ? paths[0] : "\(paths.count) ACPI files selected"
+                    self.verbose(text: "Loaded ACPI input: \(registered)\n")
+                    self.Next1.isEnabled = true
+                }
             }
         })
     }
@@ -213,6 +212,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
             }
         }
         if Gen4ThisComputer.state.rawValue == 1 && !CPUModel.isEmpty {
+            if CPUModel.hasPrefix("4") || CPUModel.hasPrefix("5") { return 3 }
             if CPUModel.hasPrefix("6") { return 0 }
             if CPUModel.hasPrefix("7") { return 1 }
             if CPUModel.hasPrefix("8") {
@@ -222,7 +222,8 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
                 }
                 if CPUModel.hasSuffix("U") { return 2 }
             }
-            if CPUModel.count >= 5, let gen = Int(CPUModel.prefix(2)), gen >= 10 && gen <= 14 {
+            if CPUModel.hasPrefix("9") { return 1 }
+            if CPUModel.count >= 5, let gen = Int(CPUModel.prefix(2)), gen >= 10 && gen <= 15 {
                 if CPUModel.hasSuffix("U") || CPUModel.hasSuffix("P") || CPUModel.contains("G") { return 2 }
                 return 1
             }
@@ -1258,7 +1259,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
                             fileContent += "        " + ManualGPIO[Genindex] + "\n"
                         }
                     }
-                    if (PollingEnabled && ExAPIC == false) || Hetero {
+                    if ((PollingEnabled && ExAPIC == false && !HasGNUMInINI) || Hetero) {
                         GenAPIC()
                         for Genindex in 0..<ManualAPIC.count {
                             fileContent += "        " + ManualAPIC[Genindex] + "\n"
@@ -1350,9 +1351,65 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
                 RenameLabel.string += "    Replace XSTA:       58 53 54 41\n"
                 RenameLabel.string += "    Target Bridge \(BlockBus): \(HexBlockBus)\n\n"
             }
-            RenameLabel.string += "Please apply the rename(s) above in the given order.\n\n"
+            if !needsCRSRename && !ExUSTP && !(InterruptEnabled && GPI0NeedsXSTA) && !BlockI2C {
+                RenameLabel.string += "    No ACPI binary renames required! Just enable the generated SSDT(s).\n\n"
+            } else {
+                RenameLabel.string += "Please apply the rename(s) above in the given order.\n\n"
+            }
             RenameLabel.string += "++++++++++++++++++++++++++++++++++++++\n\n"
             GenReadme(Rename: RenameLabel.string)
+            exportOpenCorePatchPlist()
+        }
+
+        func exportOpenCorePatchPlist() {
+            var patchesToExport: [ACPIRenamePatch] = []
+            let needsCRSRename = !(ExAPIC == false && ExGPIO == false && APICPIN < 47) && !(InterruptEnabled && ExGPIO && !ExAPIC && HasGNUMInINI)
+            if InterruptEnabled || PollingEnabled {
+                if needsCRSRename,
+                   let dsdtBin = ACPIRename.compileDSLIfNeeded(dslPath: DSDTFile, deviceHint: TPAD),
+                   let pCRS = ACPIRename.generateUniqueRename(dsdtData: dsdtBin, target: "_CRS", replacement: "XCRS", deviceHint: TPAD, acpiBasePath: "\\_SB.\(PCIRoot).I2C\(scope).\(TPAD)") {
+                    patchesToExport.append(pCRS)
+                }
+                if InterruptEnabled && GPI0NeedsXSTA && ExGPIO && (APICPIN > 47 || (APICPIN == 0 && ExAPIC)),
+                   let gpi0Bin = ACPIRename.compileDSLIfNeeded(dslPath: DSDTFile, deviceHint: "GPI0"),
+                   let pSTA = ACPIRename.generateUniqueRename(dsdtData: gpi0Bin, target: "_STA", replacement: "XSTA", deviceHint: "GPI0", acpiBasePath: GPI0Path) {
+                    patchesToExport.append(pSTA)
+                }
+                if let dsdtBin = ACPIRename.compileDSLIfNeeded(dslPath: DSDTFile, deviceHint: TPAD) {
+                    if ExUSTP && BlockI2C == false,
+                       let pUSTP = ACPIRename.generateUniqueRename(dsdtData: dsdtBin, target: "USTP", replacement: "XSTP", isNameOp: true) {
+                        patchesToExport.append(pUSTP)
+                    } else if ExUSTP == false && ExSSCN && ExFMCN == false && CPUChoice == 1 && BlockI2C == false,
+                              let pSSCN = ACPIRename.generateUniqueRename(dsdtData: dsdtBin, target: "SSCN", replacement: "XSCN", isNameOp: true) {
+                        patchesToExport.append(pSSCN)
+                    }
+                }
+            }
+            guard !patchesToExport.isEmpty else { return }
+            let plistItems: [[String: Any]] = patchesToExport.map { p in
+                [
+                    "Base": p.base,
+                    "BaseSkip": 0,
+                    "Comment": p.comment,
+                    "Count": 0,
+                    "Enabled": true,
+                    "Find": Data(base64Encoded: p.findBase64) ?? Data(),
+                    "Limit": 0,
+                    "Mask": Data(),
+                    "OemTableId": Data(),
+                    "Replace": Data(base64Encoded: p.replaceBase64) ?? Data(),
+                    "ReplaceMask": Data(),
+                    "Skip": 0,
+                    "TableLength": 0,
+                    "TableSignature": Data()
+                ]
+            }
+            let root: [String: Any] = ["ACPI": ["Patch": plistItems]]
+            if let plistData = try? PropertyListSerialization.data(fromPropertyList: root, format: .xml, options: 0) {
+                try? FileManager.default.createDirectory(atPath: FolderPath, withIntermediateDirectories: true, attributes: nil)
+                let plistURL = URL(fileURLWithPath: FolderPath).appendingPathComponent("OC-ACPI-Patch.plist")
+                try? plistData.write(to: plistURL)
+            }
         }
     
     func BreakCombine() {
@@ -1475,41 +1532,50 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
     }
     
     func controlTextDidChange(_ notification: Notification) {
-        if DeviceName.stringValue.count < 4 {
-            Next2.isEnabled = false
-        } else if DeviceName.stringValue.count == 4 {
-            TPAD = DeviceName.stringValue
-            Device = "Device (\(TPAD))"
-            Next2.isEnabled = true
+        let senderField = notification.object as? NSTextField
+        if senderField == nil || senderField === DeviceName {
+            let upper = DeviceName.stringValue.uppercased()
+            if upper != DeviceName.stringValue {
+                DeviceName.stringValue = upper
+            }
+            if DeviceName.stringValue.count > 4 {
+                DeviceName.stringValue = String(DeviceName.stringValue.prefix(4))
+            }
+            if DeviceName.stringValue.count < 4 {
+                Next2.isEnabled = false
+            } else {
+                TPAD = DeviceName.stringValue
+                Device = "Device (\(TPAD))"
+                Next2.isEnabled = true
+            }
         }
-        if DeviceName.stringValue.count > 4 {
-            let index = DeviceName.stringValue.index(DeviceName.stringValue.startIndex, offsetBy: 4)
-            DeviceName.stringValue = String(DeviceName.stringValue[..<index])
-        }
-        if APICPinText.stringValue.count < 4 {
-            alert.buttons[0].isEnabled = false
-        } else if APICPinText.stringValue.count == 4 {
-            let index = APICPinText.stringValue.index(APICPinText.stringValue.startIndex, offsetBy: 2)
-            if String(APICPinText.stringValue[..<index]) == "0x" && APICPinText.stringValue.count == 4  {
-                if Int(strtoul(APICPinText.stringValue, nil, 16)) >= 24 && Int(strtoul(APICPinText.stringValue, nil, 16)) <= 119 {
+        if senderField == nil || senderField === APICPinText {
+            if APICPinText.stringValue.count >= 2 {
+                if !APICPinText.stringValue.hasPrefix("0x") {
+                    APICPinText.stringValue = "0x"
+                }
+            } else {
+                APICPinText.stringValue = "0x"
+            }
+            if APICPinText.stringValue.count > 4 {
+                APICPinText.stringValue = String(APICPinText.stringValue.prefix(4))
+            }
+            if APICPinText.stringValue.count < 4 {
+                alert.buttons[0].isEnabled = false
+                Warning.stringValue = ""
+            } else {
+                let val = Int(strtoul(APICPinText.stringValue, nil, 16))
+                if val >= 24 && val <= 119 {
                     alert.buttons[0].isEnabled = true
                     Warning.stringValue = ""
                     APICPin = APICPinText.stringValue
-                    APICPIN = Int(strtoul(APICPin, nil, 16))
+                    APICPIN = val
                     verbose(text: "APIC Pin you input is \(APICPin)\n")
                 } else {
+                    alert.buttons[0].isEnabled = false
                     Warning.stringValue = NSLocalizedString("APIC Pin should be between 0x18 and 0x77", comment: "")
                 }
             }
-        } else if APICPinText.stringValue.count > 4 {
-            APICPinText.stringValue = String(APICPinText.stringValue[..<APICPinText.stringValue.index(APICPinText.stringValue.startIndex, offsetBy: 4)])
-        }
-        if APICPinText.stringValue.count >= 2 {
-            if String(APICPinText.stringValue[..<APICPinText.stringValue.index(APICPinText.stringValue.startIndex,offsetBy: 2)]) != "0x" {
-                APICPinText.stringValue = "0x"
-            }
-        } else {
-            APICPinText.stringValue = "0x"
         }
     }
     
@@ -1519,15 +1585,28 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
         Pop_up.informativeText = informativeText
         Pop_up.alertStyle = .informational
         Pop_up.addButton(withTitle: NSLocalizedString("OK", comment: ""))
-        //Pop_up.beginSheetModal(for: AMLDecomplier, completionHandler: {respose -> Void in})
         Pop_up.runModal()
     }
     
     func iasl(path:String) {
+        guard let iaslBin = Bundle.main.path(forResource: "iasl", ofType: nil) else { return }
         let t = Process()
-        t.launchPath = Bundle.main.path(forResource: "iasl", ofType: nil)
+        let outPipe = Pipe()
+        let errPipe = Pipe()
+        t.standardOutput = outPipe
+        t.standardError = errPipe
+        t.launchPath = iaslBin
         t.arguments = [path]
-        t.launch()
+        do {
+            try t.run()
+            let errData = errPipe.fileHandleForReading.readDataToEndOfFile()
+            t.waitUntilExit()
+            if t.terminationStatus != 0, let errStr = String(data: errData, encoding: .utf8), !errStr.isEmpty {
+                verbose(text: "iasl warning/error on \(URL(fileURLWithPath: path).lastPathComponent):\n\(errStr)\n")
+            }
+        } catch {
+            verbose(text: "Failed to run iasl: \(error.localizedDescription)\n")
+        }
     }
     
     @IBAction func SaveLog(_ sender: Any) {
@@ -1560,53 +1639,61 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
         openPanel.canChooseFiles = false
         openPanel.allowsMultipleSelection = false
         openPanel.beginSheetModal(for: window, completionHandler: {result in
-            if (result == NSApplication.ModalResponse.OK)
-            {
-                let path:NSURL = openPanel.urls[0] as NSURL
+            if (result == NSApplication.ModalResponse.OK), let url = openPanel.urls.first {
                 openPanel.close()
-                let pathStr = path.absoluteString!.removingPercentEncoding!
-                let index1 = pathStr.index(pathStr.startIndex, offsetBy: 7)
-                let index2 = pathStr.index(pathStr.startIndex, offsetBy: pathStr.count)
-                DSDTFile = String(pathStr[index1..<index2])
-                self.AMLPath.stringValue = DSDTFile
+                DSDTFile = url.path
+                self.AMLPath.stringValue = url.path
                 self.Decomplie.isEnabled = true
             }
         })
     }
     
     @IBAction func Disassemble(_ sender: Any) {
-        let Disassemble = Process()
-        let DisassemblePipe = Pipe()
-        Disassemble.standardOutput = DisassemblePipe
-        Disassemble.launchPath = Bundle.main.path(forResource: "iasl", ofType: nil)
-        Disassemble.arguments = ["-d"]
-        for file in try! FileManager.default.contentsOfDirectory(atPath: AMLPath.stringValue) {
-            if file == "DSDT.aml" || (file.contains("SSDT-") && file.contains(".aml")) {
-                Disassemble.arguments?.append(AMLPath.stringValue + file)
+        guard let iaslBin = Bundle.main.path(forResource: "iasl", ofType: nil) else { return }
+        let dirURL = URL(fileURLWithPath: AMLPath.stringValue)
+        let fm = FileManager.default
+        guard let items = try? fm.contentsOfDirectory(at: dirURL, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles]) else {
+            Pop_up(messageText: "Failed!", informativeText: "Unable to read selected directory.")
+            return
+        }
+        let amlFiles = items.filter { $0.pathExtension.lowercased() == "aml" }.map { $0.path }.sorted()
+        guard !amlFiles.isEmpty else {
+            Pop_up(messageText: "Failed!", informativeText: "No .aml files found in the selected folder.")
+            return
+        }
+
+        func runIaslDisasm(extraFlags: [String]) -> (status: Int32, log: String) {
+            let task = Process()
+            let pipe = Pipe()
+            task.standardOutput = pipe
+            task.standardError = pipe
+            task.launchPath = iaslBin
+            task.arguments = extraFlags + amlFiles
+            do {
+                try task.run()
+                let outData = pipe.fileHandleForReading.readDataToEndOfFile()
+                task.waitUntilExit()
+                return (task.terminationStatus, String(data: outData, encoding: .utf8) ?? "")
+            } catch {
+                return (-1, error.localizedDescription)
             }
         }
-        Disassemble.launch()
-        Disassemble.waitUntilExit()
-        if FileManager.default.fileExists(atPath: AMLPath.stringValue + "DSDT.dsl") && (Int((try! FileManager.default.attributesOfItem(atPath: AMLPath.stringValue + "DSDT.aml") as NSDictionary).fileSize()) > 128){
-            
-        } else {
-            Disassemble.arguments = ["-d", "-da"]
-            for file in try! FileManager.default.contentsOfDirectory(atPath: AMLPath.stringValue) {
-                if file == "DSDT.aml" || (file.contains("SSDT-") && file.contains(".aml")) {
-                    Disassemble.arguments?.append(AMLPath.stringValue + file)
-                }
-            }
-            Disassemble.launch()
+
+        var result = runIaslDisasm(extraFlags: ["-d"])
+        let generatedDSLs = amlFiles.map { URL(fileURLWithPath: $0).deletingPathExtension().appendingPathExtension("dsl").path }
+        let anyCreated = generatedDSLs.contains { fm.fileExists(atPath: $0) }
+        if !anyCreated {
+            result = runIaslDisasm(extraFlags: ["-d", "-da"])
         }
-        if FileManager.default.fileExists(atPath: AMLPath.stringValue + "DSDT.dsl") && (Int((try! FileManager.default.attributesOfItem(atPath: AMLPath.stringValue + "DSDT.aml") as NSDictionary).fileSize()) > 128) {
-            Pop_up(messageText: "Success!", informativeText: "")
+
+        DisassemblerVerbose.string = result.log
+        let finalDSLs = generatedDSLs.filter { fm.fileExists(atPath: $0) }
+        if let firstDSL = finalDSLs.first {
+            Pop_up(messageText: "Success!", informativeText: "Decompiled \(finalDSLs.count) ACPI table(s).")
+            NSWorkspace.shared.selectFile(firstDSL, inFileViewerRootedAtPath: dirURL.path)
         } else {
-            Pop_up(messageText: "Failed!", informativeText: "")
+            Pop_up(messageText: "Failed!", informativeText: "Could not decompile ACPI tables.")
         }
-        let DisassembleData = DisassemblePipe.fileHandleForReading.readDataToEndOfFile()
-        let DisassembleString = String(data: DisassembleData, encoding: String.Encoding.utf8)!
-        DisassemblerVerbose.string = DisassembleString
-        NSWorkspace.shared.selectFile(AMLPath.stringValue + "DSDT.dsl", inFileViewerRootedAtPath: AMLPath.stringValue)
     }
     
     @IBAction func Diagnosis(_ sender: Any) {
@@ -1770,11 +1857,11 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
         let pipeCPU = Pipe()
         CPUModel.standardOutput = pipeCPU
         CPUModel.launchPath = "/usr/sbin/sysctl"
-        CPUModel.arguments = ["machdep.cpu.brand_string"]
-        CPUModel.launch()
+        CPUModel.arguments = ["-n", "machdep.cpu.brand_string"]
+        try? CPUModel.run()
         let CPUdata = pipeCPU.fileHandleForReading.readDataToEndOfFile()
-        let CPUString = String(data: CPUdata, encoding: String.Encoding.utf8)!
-        CPUInfo = String(CPUString[CPUString.index(CPUString.startIndex, offsetBy: 26)..<CPUString.endIndex])
+        CPUModel.waitUntilExit()
+        CPUInfo = (String(data: CPUdata, encoding: .utf8) ?? "Unknown").trimmingCharacters(in: .whitespacesAndNewlines)
         CPUModelLabel.stringValue += CPUInfo
         let kextstat = Process()
         let pipe1 = Pipe()
