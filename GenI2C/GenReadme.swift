@@ -11,10 +11,10 @@ import Foundation
 func GenReadme (Rename: String) {
     print("GenReadme()")
     var Readme:String = ""
-    Readme += NSLocalizedString("1. Opencore Bootloader : Put VoodooI2C and the Satellite into EFI/OC/Kext , generate rename(s) with (https://github.com/corpnewt/ACPIRename) and insert in config.plist\n", comment: "")
-    Readme += NSLocalizedString("2. Clover Bootloader : Put VoodooI2C and the Satellite into Clover/Kexts/Other , place SSDT aml files into Clover/ACPI/patched add insert rename(s) in config.plist\n", comment: "")
+    Readme += NSLocalizedString("1. OpenCore Bootloader: Put VoodooI2C and the Satellite into EFI/OC/Kexts, insert the generated rename(s) below into config.plist (ACPI -> Patch — powered by ACPIRename logic by corpnewt: https://github.com/corpnewt/ACPIRename)\n", comment: "")
+    Readme += NSLocalizedString("2. Clover Bootloader : Put VoodooI2C and the Satellite into Clover/Kexts/Other , place SSDT aml files into Clover/ACPI/patched and insert rename(s) in config.plist\n", comment: "")
     Readme += Rename
-    Readme += NSLocalizedString("3.\n\n If you have problems here: https://github.com/Baio1977/GenI2C\n\n", comment: "")
+    Readme += NSLocalizedString("3. If you have problems, report them here: https://github.com/Baio1977/GenI2C\n\n", comment: "")
     
     let path:String = FolderPath + "/Readme.txt"
     try! FileManager.default.createDirectory(atPath: FolderPath, withIntermediateDirectories: true, attributes: nil)

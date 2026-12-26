@@ -366,6 +366,46 @@
                                                                     <outlet property="delegate" destination="Voe-Tx-rLC" id="hxd-sN-6Ow"/>
                                                                 </connections>
                                                             </textField>
+                                                            <popUpButton verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="dev-Pop-UpB">
+                                                                <rect key="frame" x="126" y="267" width="230" height="25"/>
+                                                                <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
+                                                                <popUpButtonCell key="cell" type="push" title="Common ACPI Names..." bezelStyle="rounded" alignment="left" lineBreakMode="truncatingTail" state="on" borderStyle="borderAndBezel" imageScaling="proportionallyDown" inset="2" selectedItem="dev-Itm-000" id="dev-Cel-UpB">
+                                                                    <behavior key="behavior" lightByBackground="YES" lightByGray="YES"/>
+                                                                    <font key="font" metaFont="menu"/>
+                                                                    <menu key="menu" id="dev-Men-UpB">
+                                                                        <items>
+                                                                            <menuItem title="Common ACPI Names..." state="on" enabled="NO" id="dev-Itm-000"/>
+                                                                            <menuItem title="TPD0 (Dell / HP / Lenovo / Acer)" toolTip="Most common I2C Touchpad ACPI name (e.g. Dell XPS, Inspiron, Latitude, Lenovo ThinkPad/IdeaPad)" id="dev-Itm-001"/>
+                                                                            <menuItem title="TPAD (ASUS / Lenovo / Tongfang)" toolTip="Common on ASUS ZenBook/VivoBook, Lenovo and Clevo/Tongfang laptops (e.g. I2C0 -&gt; TPAD@1)" id="dev-Itm-002"/>
+                                                                            <menuItem title="TPNL (Touchscreen / Secondary I2C)" toolTip="Common for I2C Touchscreens or secondary HID panels (e.g. I2C1 -&gt; TPNL@1)" id="dev-Itm-003"/>
+                                                                            <menuItem title="ETPD (ELAN Touchpad)" toolTip="Used by some ASUS/MSI/Acer DSDTs for ELAN I2C trackpads" id="dev-Itm-004"/>
+                                                                            <menuItem title="ELAN (ELAN HID Device)" toolTip="Used when the DSDT names the device directly ELAN" id="dev-Itm-005"/>
+                                                                            <menuItem title="SYNA (Synaptics Touchpad)" toolTip="Used when the DSDT names the device directly SYNA" id="dev-Itm-006"/>
+                                                                            <menuItem title="TPL0 (Touchpad / Legacy I2C)" toolTip="Used on some HP, Huawei MateBook and Xiaomi laptops" id="dev-Itm-007"/>
+                                                                        </items>
+                                                                    </menu>
+                                                                </popUpButtonCell>
+                                                                <connections>
+                                                                    <action selector="SelectPresetDevice:" target="Voe-Tx-rLC" id="dev-Act-001"/>
+                                                                </connections>
+                                                            </popUpButton>
+                                                            <textField focusRingType="none" horizontalHuggingPriority="251" verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="dev-Hlp-Lbl">
+                                                                <rect key="frame" x="18" y="65" width="566" height="185"/>
+                                                                <autoresizingMask key="autoresizingMask" widthSizable="YES" flexibleMinY="YES"/>
+                                                                <textFieldCell key="cell" sendsActionOnEndEditing="YES" borderStyle="bezel" drawsBackground="YES" id="dev-Hlp-Cel">
+                                                                    <font key="font" metaFont="smallSystem"/>
+                                                                    <string key="title">How to find the exact 4-character Device Name:
+
+1. Open IORegistryExplorer and select "IOACPIPlane" from the top-left menu.
+2. Locate the I2C controllers (e.g. I2C0@150000, I2C1@150001) and read the child device name:
+     I2C0@150000  →  TPAD@1   (enter: TPAD)
+     I2C1@150001  →  TPNL@1   (enter: TPNL)
+
+IMPORTANT: WRITE IN UPPERCASE AND MATCH THE EXACT DEVICE CHARACTERS AS SHOWN IN IOREG (e.g. TPD0 ≠ tpd0).</string>
+                                                                    <color key="textColor" name="secondaryLabelColor" catalog="System" colorSpace="catalog"/>
+                                                                    <color key="backgroundColor" name="controlBackgroundColor" catalog="System" colorSpace="catalog"/>
+                                                                </textFieldCell>
+                                                            </textField>
                                                             <button verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="YBE-Z7-fHr">
                                                                 <rect key="frame" x="520" y="13" width="69" height="32"/>
                                                                 <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
@@ -428,9 +468,9 @@
                                                                 </connections>
                                                             </button>
                                                             <button tag="1" verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="wxs-w2-FpE">
-                                                                <rect key="frame" x="18" y="220" width="357" height="18"/>
+                                                                <rect key="frame" x="18" y="220" width="460" height="18"/>
                                                                 <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
-                                                                <buttonCell key="cell" type="radio" title="CPU Whiskylake to Icelake (Point): CFL,CFL-R,CML,ICL" bezelStyle="regularSquare" imagePosition="left" alignment="left" inset="2" id="Oww-2F-PAh">
+                                                                <buttonCell key="cell" type="radio" title="PCH-H / S (8th–14th Gen H, HX, S, K series)" bezelStyle="regularSquare" imagePosition="left" alignment="left" inset="2" id="Oww-2F-PAh">
                                                                     <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES"/>
                                                                     <font key="font" metaFont="system"/>
                                                                 </buttonCell>
@@ -439,9 +479,9 @@
                                                                 </connections>
                                                             </button>
                                                             <button tag="2" verticalHuggingPriority="750" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="vJF-6p-nym">
-                                                                <rect key="frame" x="18" y="190" width="309" height="18"/>
+                                                                <rect key="frame" x="18" y="190" width="460" height="18"/>
                                                                 <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
-                                                                <buttonCell key="cell" type="radio" title="CPU Laptop Asus,Lenovo : CFL,CFL-R,CML,ICL" bezelStyle="regularSquare" imagePosition="left" alignment="left" inset="2" id="Pjh-4X-YRV">
+                                                                <buttonCell key="cell" type="radio" title="PCH-LP / U / P (8th–14th Gen U, P, G, Y series)" bezelStyle="regularSquare" imagePosition="left" alignment="left" inset="2" id="Pjh-4X-YRV">
                                                                     <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES"/>
                                                                     <font key="font" metaFont="system"/>
                                                                 </buttonCell>

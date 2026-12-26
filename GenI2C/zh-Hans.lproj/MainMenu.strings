@@ -104,8 +104,8 @@
 /* Class = "NSMenuItem"; title = "Hide GenI2C"; ObjectID = "Olw-nP-bQN"; */
 "Olw-nP-bQN.title" = "隐藏 GenI2C";
 
-/* Class = "NSButtonCell"; title = "Cannon Lake (Point)-H:  CFL-H (8750H, 8300H)"; ObjectID = "Oww-2F-PAh"; */
-"Oww-2F-PAh.title" = "Cannon Lake (Point)-H:  CFL-H (8750H, 8300H)";
+/* Class = "NSButtonCell"; title = "PCH-H / S (8代–14代 H, HX, S, K 系列)"; ObjectID = "Oww-2F-PAh"; */
+"Oww-2F-PAh.title" = "PCH-H / S (8代–14代: CFL, WHL, CML, ICL, TGL, ADL, RPL)";
 
 /* Class = "NSToolbarItem"; label = "Diagnosis"; ObjectID = "P7V-Ww-1rB"; */
 "P7V-Ww-1rB.label" = "诊断";
@@ -119,8 +119,8 @@
 /* Class = "NSTabViewItem"; label = "Tab"; ObjectID = "PHJ-AI-Dzw"; */
 "PHJ-AI-Dzw.label" = "Tab";
 
-/* Class = "NSButtonCell"; title = "Cannon Lake (Point)-LP: CFL-R (8565U, 8265U)"; ObjectID = "Pjh-4X-YRV"; */
-"Pjh-4X-YRV.title" = "Cannon Lake (Point)-LP: CFL-R (8565U, 8265U)";
+/* Class = "NSButtonCell"; title = "PCH-LP / U / P (8代–14代 U, P, G, Y 系列)"; ObjectID = "Pjh-4X-YRV"; */
+"Pjh-4X-YRV.title" = "PCH-LP / U / P (8代–14代: WHL, CFL, CML, ICL, TGL, ADL, RPL)";
 
 /* Class = "NSWindow"; title = "GenI2C"; ObjectID = "QvC-M9-y7g"; */
 "QvC-M9-y7g.title" = "GenI2C";
@@ -229,3 +229,11 @@
 
 /* Class = "NSButtonCell"; title = "Next"; ObjectID = "zO3-Jt-7ZL"; */
 "zO3-Jt-7ZL.title" = "下一步";
+
+"7EY-Re-9wW.ibShadowedToolTip" = "Intel 4代与5代酷睿处理器 (如 4200U, 4700HQ, 5200U, 5500U)。使用原生 APIC/GPIO 映射。";
+"RDf-U8-Mrd.ibShadowedToolTip" = "Intel 6代与7代酷睿处理器 (如 6200U, 6700HQ, 7200U, 7700HQ)。手动生成 SSCN/FMCN 总线速度包与 Sunrise Point GPIO 偏移。";
+"Oww-2F-PAh.ibShadowedToolTip" = "高性能笔记本与台式机 (H, HX, HK, S, K 系列 — 如 8750H, 9750H, 10850H, 11800H, 12700H, 13700H, 14900K)。使用 PCH-H GPIO 偏移并生成 SSDT-I2Cx-SPED。";
+"Pjh-4X-YRV.ibShadowedToolTip" = "轻薄本与超极本 (U, P, G, Y 系列 — 如 8265U, 8565U, 10210U, 1065G7, 1165G7, 1260P, 1355U)。使用 PCH-LP GPIO 引脚偏移。";
+
+"dev-Itm-000.title" = "常见 ACPI 设备名...";
+"dev-Hlp-Cel.title" = "如何查找准确的 4 字符设备名称：\n\n1. 打开 IORegistryExplorer，在左上角菜单中选择 \"IOACPIPlane\"。\n2. 找到 I2C 控制器（例如 I2C0@150000、I2C1@150001），查看其下方的子设备名称：\n     I2C0@150000  →  TPAD@1   （填写：TPAD）\n     I2C1@150001  →  TPNL@1   （填写：TPNL）\n\n重要提示：请使用大写字母，并严格按照 IOREG 中显示的设备字符填写（例如 TPD0 ≠ tpd0）。";

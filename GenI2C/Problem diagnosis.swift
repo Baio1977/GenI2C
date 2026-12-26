@@ -101,61 +101,11 @@ func DiagnosisMT2() -> Bool {
 
 func DiagnosisLog() -> (Bool, Bool, [String]) {
     print("DiagnosisLog()")
-    let a = Process()
-    let pipe = Pipe()
-    a.standardOutput = pipe
-    a.launchPath = "/usr/bin/who"
-    a.launch()
-    a.waitUntilExit()
-    let outdata = pipe.fileHandleForReading.availableData
-    let outputString = String(data: outdata, encoding: String.Encoding.utf8)!
-    let timeline = outputString.components(separatedBy: "\n")[0]
-    let month = timeline.components(separatedBy: " ").filter{$0 != ""}[2]//time.components(separatedBy: " ")[0]
-    let date = Date()
-    let dateFormat = DateFormatter()
-    dateFormat.dateFormat = "yyyy"
-    let year = dateFormat.string(from: date)
-    var month_num:String = ""
-    switch month {
-    case "Jan":
-        month_num = "1"
-    case "Feb":
-        month_num = "2"
-    case "Mar":
-        month_num = "3"
-    case "Apr":
-        month_num = "4"
-    case "May":
-        month_num = "5"
-    case "Jun":
-        month_num = "6"
-    case "Jul":
-        month_num = "7"
-    case "Aug":
-        month_num = "8"
-    case "Sept":
-        month_num = "9"
-    case "Oct":
-        month_num = "10"
-    case "Nov":
-        month_num = "11"
-    case "Dec":
-        month_num = "12"
-    default:
-        print("default")
-    }
-    var curDate:String = ""
-    curDate = "\(year)-\(month_num)-\(timeline.components(separatedBy: " ").filter{$0 != ""}[3]) \(timeline.components(separatedBy: " ").filter{$0 != ""}[4]):00"
-    let dateFormatter = DateFormatter.init()
-    dateFormatter.dateFormat = "yyyy-MM-dd HH:mm:ss"
-    var dateDate = dateFormatter.date(from: curDate)!
-    dateDate = dateDate - 60
-    curDate = dateFormatter.string(from: dateDate)
     let b = Process()
     let pipe1 = Pipe()
     b.standardOutput = pipe1
     b.launchPath = "/usr/bin/log"
-    b.arguments = ["show", "--predicate", "(eventMessage CONTAINS[c] \"VoodooI2C\") || (eventMessage CONTAINS[c] \"VoodooGPIO\")", "--start", "\(curDate)"]
+    b.arguments = ["show", "--predicate", "(eventMessage CONTAINS[c] \"VoodooI2C\") || (eventMessage CONTAINS[c] \"VoodooGPIO\")", "--last", "boot"]
     b.launch()
     //b.waitUntilExit()
     var data:Data

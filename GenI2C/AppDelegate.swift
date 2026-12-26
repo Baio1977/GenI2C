@@ -9,8 +9,9 @@
 import Cocoa
 
 var CPUInfo:String = "", NativeDeviceName:String = "", NativePin = "", isVooLoaded:Bool = false, isNameFound:Bool = false, isPinFound:Bool = false
-var TPAD:String = "", Device:String = "", DSDTFile:String = "", Paranthesesopen:String = "", Paranthesesclose:String = "", DSDTLine:String = "", scope:String = "", Spacing:String = "", APICNAME:String = "", SLAVName:String = "", GPIONAME:String = "", APICPin:String = "", HexTPAD:String = "", BlockBus:String = "", HexBlockBus:String = "", FolderPath:String = "\(NSHomeDirectory())/desktop/I2C-PATCH", BlockSSDT = [String](repeating: "", count: 16), GPI0SSDT = [String](repeating: "", count: 16), ScopeSelect:String = "", RenameFile:String = "", HexI2C:String = "", HexI2X:String = ""
-var ManualGPIO = [String](repeating: "", count: 9), ManualAPIC = [String](repeating: "", count: 7),  ManualSPED = [String](repeating: "", count: 2), CRSInfo = [String](), CNL_H_SPED = [String](repeating: "", count: 48), Code = [String](), lines = [String](), IfLLess = [String](repeating: "", count: 6), IfLEqual = [String](repeating: "", count: 6), If2Brackets = [String](repeating: "", count: 6), MultiScope = [String](repeating: "", count: 6)
+var PCIRoot:String = "PCI0", GPI0Path:String = "\\_SB.PCI0.GPI0"
+var TPAD:String = "", Device:String = "", DSDTFile:String = "", Paranthesesopen:String = "", Paranthesesclose:String = "", DSDTLine:String = "", scope:String = "", Spacing:String = "", APICNAME:String = "", SLAVName:String = "", GPIONAME:String = "", APICPin:String = "", HexTPAD:String = "", BlockBus:String = "", HexBlockBus:String = "", FolderPath:String = "\(NSHomeDirectory())/Desktop/GenI2C-Interrupt", BlockSSDT = [String](repeating: "", count: 16), GPI0SSDT = [String](repeating: "", count: 16), ScopeSelect:String = "", RenameFile:String = "", HexI2C:String = "", HexI2X:String = ""
+var ManualGPIO = [String](repeating: "", count: 9), ManualAPIC = [String](repeating: "", count: 7),  ManualSPED = [String](repeating: "", count: 2), CRSInfo = [String](), OrigCRSInfo = [String](), CNL_H_SPED = [String](repeating: "", count: 48), Code = [String](), lines = [String](), IfLLess = [String](repeating: "", count: 6), IfLEqual = [String](repeating: "", count: 6), If2Brackets = [String](repeating: "", count: 6), MultiScope = [String](repeating: "", count: 6)
 var Matched:Bool = false, CRSPatched:Bool = false, ExUSTP:Bool = false, ExSSCN:Bool = false, ExFMCN:Bool = false, ExAPIC:Bool = false, ExSLAV:Bool = false, ExGPIO:Bool = false, CatchSpacing:Bool = false, APICNameLineFound:Bool = false, SLAVNameLineFound:Bool = false, GPIONameLineFound:Bool = false, InterruptEnabled:Bool = false, PollingEnabled:Bool = false, Hetero:Bool = false, BlockI2C:Bool = false, ExI2CM:Bool = false, ExBADR:Bool = false, ExADR0:Bool = false,ExHID2:Bool = false, ExTPID:Bool = false, ExTPLF:Bool = false, ExTPDF:Bool = false, LLess:Bool = false, LEqual:Bool = false, If2BracketsBool:Bool = false, MultiTPAD:Bool = false, MultiScopeBool:Bool = false
 var line:Int = 0, i:Int = 0, n:Int = 0, total:Int = 0, APICPinLine:Int = 0, GPIOPinLine:Int = 0, APICPIN:Int = 0, GPIOPIN:Int = 0, GPIOPIN2:Int = 0, GPIOPIN3:Int = 0, APICNameLine:Int = 0, SLAVNameLine:Int = 0, GPIONAMELine:Int = 0, CheckConbLine:Int = 0, Choice:Int = -1, preChoice:Int = -1, ScopeLine:Int = 0, count:Int = 0, CRSLocation:Int = 0, CheckSLAVLocation:Int = 0, CPUChoice:Int = -1, MultiScopeCount:Int = 0, MultiTPADLineCount = [Int](repeating: 0, count: 6), MultiTPADLineCountIndex:Int = 0, MultiTPADUSRSelect:Int = 0, TargetTPAD:Int = 0
 
@@ -110,6 +111,16 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
         verbose(text: "Choice : \((sender as! NSButton).tag)")
     }
     
+        @IBAction func SelectPresetDevice(_ sender: NSPopUpButton) {
+        if let title = sender.selectedItem?.title, title.count >= 4 {
+            let code = String(title.prefix(4))
+            DeviceName.stringValue = code
+            TPAD = code
+            Device = "Device (\(TPAD))"
+            Next2.isEnabled = true
+        }
+    }
+
     @IBAction func SelectCPU(_ sender: Any) {
         CPUChoice = (sender as! NSButton).tag
         Next3.isEnabled = true
@@ -140,20 +151,20 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
         let openPanel:NSOpenPanel = NSOpenPanel()
         openPanel.canChooseDirectories = false
         openPanel.canChooseFiles = true
-        openPanel.allowedFileTypes = ["dsl"]
+        openPanel.allowedFileTypes = ["dsl", "asl"]
         openPanel.allowsMultipleSelection = false
         openPanel.orderFrontRegardless()
         openPanel.beginSheetModal(for: window, completionHandler: {result in
             if (result == NSApplication.ModalResponse.OK)
             {
-                let path:NSURL = openPanel.urls[0] as NSURL
+                let selectedURL = openPanel.urls[0]
                 openPanel.close()
-                let pathStr = path.absoluteString!.removingPercentEncoding!
-                let index1 = pathStr.index(pathStr.startIndex, offsetBy: 7)
-                let index2 = pathStr.index(pathStr.startIndex, offsetBy: pathStr.count)
-                DSDTFile = String(pathStr[index1..<index2])
-                self.DSDTPath.stringValue = DSDTFile
-                self.verbose(text: "\(DSDTFile)\n")
+                let selectedPath = selectedURL.path
+                ACPIRename.loadedAMLData = nil
+                ACPIRename.originalDSDTPath = selectedPath
+                DSDTFile = selectedPath
+                self.DSDTPath.stringValue = selectedPath
+                self.verbose(text: "\(selectedPath)\n")
                 self.Next1.isEnabled = true
             }
         })
@@ -183,6 +194,12 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
                 } else {
                     IssueLabel.stringValue += "This CPU Model (\(CPUInfo)) is not supported\n"
                 }
+            } else if CPUModel.count >= 5, let gen = Int(CPUModel.prefix(2)), gen >= 10 && gen <= 14 {
+                if CPUModel.hasSuffix("U") || CPUModel.hasSuffix("P") || CPUModel.contains("G") {
+                    CPUChoice = 2
+                } else {
+                    CPUChoice = 1
+                }
             } else {
                 IssueLabel.stringValue += "This CPU Model (\(CPUInfo)) is not supported\n"
             }
@@ -191,10 +208,12 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
     }
     
     @IBAction func Next3(_ sender: Any) {
+        guard CPUChoice != -1 else { return }
         TabView.selectNextTabViewItem(Any?.self)
     }
     
     @IBAction func Next2(_ sender: Any) {
+        guard !TPAD.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         verbose(text: "\nDevice: \(TPAD)\n")
         HexTPAD = Data(TPAD.utf8).map{String(format: "%02x", $0)}.joined()
         verbose(text: "\(HexTPAD)\n")
@@ -202,16 +221,18 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
     }
     
     @IBAction func Next4(_ sender: Any) {
+        guard Choice == 0 || Choice == 1 else { return }
         TabView.selectNextTabViewItem(Any?.self)
-        if Choice != preChoice {
-            if Choice == 0 {
-                verbose(text: "Selection: Interrupt (APIC or GPIO)\n")
-            } else {
-                verbose(text: "Selection: Polling\n")
-            }
-            preChoice = Choice
-            Analysis2()
+        if Choice == 0 {
+            FolderPath = "\(NSHomeDirectory())/Desktop/GenI2C-Interrupt"
+            verbose(text: "Selection: Interrupt (APIC or GPIO)\n")
+        } else {
+            FolderPath = "\(NSHomeDirectory())/Desktop/GenI2C-Polling"
+            verbose(text: "Selection: Polling\n")
         }
+        preChoice = Choice
+        CRSPatched = false
+        Analysis2()
     }
     @IBAction func Back2(_ sender: Any) {
         TabView.selectPreviousTabViewItem(Any?.self)
@@ -230,6 +251,12 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
         let data = readHandler?.readDataToEndOfFile()
         let readString = String(data: data!, encoding: String.Encoding.utf8)
         Matched = false
+        MultiTPAD = false
+        MultiScopeBool = false
+        MultiScopeCount = 0
+        MultiScope = [String](repeating: "", count: 6)
+        MultiTPADLineCountIndex = 0
+        MultiTPADLineCount = [Int](repeating: 0, count: 6)
         line = 0
         lines = (readString?.components(separatedBy: "\n"))!
         count = lines.count
@@ -239,10 +266,22 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
         Paranthesesopen = ""
         Paranthesesclose = ""
         total = 0
+        PCIRoot = (readString!.contains("Device (PC00)") || readString!.contains("Scope (_SB.PC00)") || readString!.contains("Scope (\\_SB.PC00)")) ? "PC00" : "PCI0"
+        if readString!.contains("Scope (_SB)\n    {\n        Device (GPI0)") || readString!.contains("Scope (\\_SB)\n    {\n        Device (GPI0)") || readString!.contains("Scope (_SB.GPI0)") || readString!.contains("Scope (\\_SB.GPI0)") {
+            GPI0Path = "\\_SB.GPI0"
+        } else {
+            GPI0Path = "\\_SB.\(PCIRoot).GPI0"
+        }
+        var currentParentI2C:String = ""
         while line < count
         {
             DSDTLine = lines[line]
             line += 1
+            for busIdx in ["0", "1", "2", "3", "4", "5"] {
+                if DSDTLine.contains("I2C\(busIdx)") && (DSDTLine.contains("Scope (") || DSDTLine.contains("Device (")) {
+                    currentParentI2C = busIdx
+                }
+            }
             if DSDTLine.contains("If (USTP)"){
                 verbose(text: "Found for USTP in DSDT at line \(line)\n")
                 ExUSTP = true
@@ -271,14 +310,16 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
                     Paranthesesclose = lines[line]
                     line += 1
                     spaceclose = Paranthesesclose.positionOf(sub: "}")
-                    if Paranthesesclose.contains("_SB.PCI0.I2C") {
+                    let i2cTag = "_SB.\(PCIRoot).I2C"
+                    if Paranthesesclose.contains(i2cTag) {
+                        let detectedBus = String(Paranthesesclose[Paranthesesclose.index(Paranthesesclose.startIndex ,offsetBy: Paranthesesclose.positionOf(sub: i2cTag) + i2cTag.count)])
                         if MultiScopeBool {
-                            if MultiScope[MultiScopeCount - 1] != String(Paranthesesclose[Paranthesesclose.index(Paranthesesclose.startIndex ,offsetBy: Paranthesesclose.positionOf(sub: "_SB.PCI0.I2C") + 12)]) {
-                                MultiScope[MultiScopeCount] = String(Paranthesesclose[Paranthesesclose.index(Paranthesesclose.startIndex ,offsetBy: Paranthesesclose.positionOf(sub: "_SB.PCI0.I2C") + 12)])
+                            if MultiScope[MultiScopeCount - 1] != detectedBus {
+                                MultiScope[MultiScopeCount] = detectedBus
                                 MultiScopeCount += 1
                             }
                         } else {
-                            MultiScope[MultiScopeCount] = String(Paranthesesclose[Paranthesesclose.index(Paranthesesclose.startIndex ,offsetBy: Paranthesesclose.positionOf(sub: "_SB.PCI0.I2C") + 12)])
+                            MultiScope[MultiScopeCount] = detectedBus
                             MultiScopeCount += 1
                             MultiScopeBool = true
                         }
@@ -289,6 +330,10 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
                 }
                 else{
                     total += (line - startline) + 1
+                }
+                if MultiScopeBool == false && currentParentI2C != "" {
+                    MultiScope[MultiScopeCount] = currentParentI2C
+                    MultiScopeCount += 1
                 }
                 Matched = true
                 MultiTPADLineCount[MultiTPADLineCountIndex] = total
@@ -309,6 +354,8 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
                 if response.rawValue == 1001 {
                     self.verbose(text: "Exit")
                     exit(0)
+                } else {
+                    self.TabView.selectTabViewItem(self.GenStep2)
                 }
             })
         } else {
@@ -347,6 +394,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
             SelectDevice.informativeText = NSLocalizedString("Multiple ", comment: "") + TPAD + NSLocalizedString(" found in the DSDT\nWhich Path is the Correct one?", comment: "")
             SelectDevice.alertStyle = .informational
             SelectDevice.addButton(withTitle: NSLocalizedString("OK", comment: ""))
+            SelectDevice.buttons[0].isEnabled = false
             verbose(text: "Pop-up to ask which is the correct device path")
             SelectDevice.beginSheetModal(for: self.window, completionHandler: {respose -> Void in self.Analysis()})
         } else {
@@ -408,10 +456,12 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
                         CRSInfo[n] = Code[CRSInfoLine]
                         n += 1
                     }
+                    OrigCRSInfo = CRSInfo
                 } else if Code[i].contains("Method (XCRS,") {
                     verbose(text: "\nRenamed _CRS detected!\nPlease use an error-corrected vanilla DSDT instead!\n")
                     Pop_up(messageText: NSLocalizedString("Renamed _CRS detected!", comment: ""), informativeText: NSLocalizedString("Please use an error-corrected vanilla DSDT instead!", comment: ""))
-                    exit(0)
+                    TabView.selectTabViewItem(GenStep2)
+                    return
                 }
                 if Code[i].contains("GpioInt"){
                     if ExGPIO == true {
@@ -435,6 +485,10 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
                     let HEXPIN = String(Code[GPIOPinLine][index1..<Code[GPIOPinLine].endIndex])
                     GPIOPIN = Int(strtoul(HEXPIN, nil, 16))
                     verbose(text: "GPIO Pin \(GPIOPIN)\n")
+                    if GPIOPIN == 0 {
+                        ExGPIO = false
+                        verbose(text: "Dynamic 0x0000 GPIO pin detected, treating as non-static GPIO\n")
+                    }
                 }
                 if Code[i].contains("Interrupt (ResourceConsumer") {
                     if ExAPIC == true {
@@ -561,7 +615,8 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
             if SLAVNameLineFound == false {
                 verbose(text: "\nThis is not a I2C Device!\n")
                 Pop_up(messageText: NSLocalizedString("Warning", comment: ""), informativeText: NSLocalizedString("This is not a I2C Device!", comment: ""))
-                exit(0)
+                TabView.selectTabViewItem(GenStep2)
+                return
             } else {
                 
             }
@@ -571,6 +626,9 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
         func Analysis2() {
             print("Analysis2()")
             verbose(text: "Start func : Analysis2()")
+            if !OrigCRSInfo.isEmpty {
+                CRSInfo = OrigCRSInfo
+            }
             if Choice == 0 {
                 InterruptEnabled = true
                 PollingEnabled = false
@@ -688,8 +746,11 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
                     verbose(text: "Error! No _CRS Patch Applied!")
                 }
                 GPI0SSDT[0] = #"/*"#
-                GPI0SSDT[1] = #" * Opencore add SSDT-GPI0 into EFI/OC/ACPI and Integrate in Config.plist. Clover add SSDT-GPI0 into Clover EFI/Clover/ACPI/Patched"#
+                GPI0SSDT[1] = #" * OpenCore: Place SSDT-GPI0.aml into EFI/OC/ACPI and enable it in config.plist -> ACPI -> Add. Clover: Place SSDT-GPI0.aml into EFI/CLOVER/ACPI/patched"#
                 GPI0SSDT[2] = #" */"#
+                GPI0SSDT[0] = "/*\n * Purpose:  Enables the GPIO controller (GPI0) under macOS by setting GPEN = 1 and GPHD = 0 when _OSI(\"Darwin\") is active, allowing VoodooI2C GPIO pinning interrupts to work."
+                GPI0SSDT[1] = " * OpenCore: Place SSDT-GPI0.aml into EFI/OC/ACPI and enable it in config.plist -> ACPI -> Add"
+                GPI0SSDT[2] = " * Clover:   Place SSDT-GPI0.aml into EFI/CLOVER/ACPI/patched\n */"
                 GPI0SSDT[3] = "DefinitionBlock(\"\", \"SSDT\", 2, \"HACK\", \"GPI0\", 0)"
                 GPI0SSDT[4] = #"{"#
                 GPI0SSDT[5] = #"    External (GPEN, FieldUnitObj)"#
@@ -725,10 +786,10 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
             verbose(text: "Start func : PatchCRS2APIC()")
             for CRSLine in 0...n {
                 if CRSInfo[CRSLine].contains("Return (ConcatenateResTemplate") {
-                    if ExI2CM {
+                    if ExI2CM && CRSInfo[CRSLine].positionOf(sub: "BADR, ") >= 0 {
                         let index = CRSInfo[CRSLine].index(CRSInfo[CRSLine].startIndex, offsetBy: CRSInfo[CRSLine].positionOf(sub: "BADR, "))
                         CRSInfo[CRSLine] = String(CRSInfo[CRSLine][..<index]) + "\\_SB.PCI0.I2C" + scope + "." + TPAD + ".BADR, " + "\\_SB.PCI0.I2C" + scope + "." + TPAD + ".SPED)" + ", " + APICNAME + "))"
-                    } else {
+                    } else if CRSInfo[CRSLine].positionOf(sub: ", SBF") >= 0 {
                         let index = CRSInfo[CRSLine].index(CRSInfo[CRSLine].startIndex, offsetBy: CRSInfo[CRSLine].positionOf(sub: ", SBF"))
                         CRSInfo[CRSLine] = String(CRSInfo[CRSLine][..<index]) + ", " + APICNAME + "))"
                     }
@@ -800,7 +861,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
             ManualGPIO[0] = Spacing + "Name (SBFZ, ResourceTemplate ()"
             ManualGPIO[1] = Spacing + "{"
             ManualGPIO[2] = Spacing + "    GpioInt (Level, ActiveLow, Exclusive, PullUp, 0x0000,"
-            ManualGPIO[3] = Spacing + #"       "\\ _SB.PCI0.GPI0", 0x00, ResourceConsumer, ,"#
+            ManualGPIO[3] = Spacing + "       \"\\\(GPI0Path)\", 0x00, ResourceConsumer, ,"
             ManualGPIO[4] = Spacing + "        )"
             ManualGPIO[5] = Spacing + "        {   // Pin list"
             if GPIOPIN2 == 0 {
@@ -843,15 +904,21 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
                     }
                     
                     var RenameCRS = [String](repeating: "", count: 9)
-                    RenameCRS[0] = "/*"
+                    RenameCRS[0] = "/*\n * Purpose:  Overrides _CRS (Current Resource Settings) for I2C HID device \(TPAD) on bus I2C\(scope) under macOS, injecting Windows 10 OSYS (0x07DC) and proper I2C/interrupt resource descriptors required by VoodooI2C.\n *"
                     RenameCRS[1] = " * Add Rename EFI/Clover/config.plist"
                     RenameCRS[2] = " * Find _CRS:          5F 43 52 53"
                     RenameCRS[3] = " * Replace XCRS:       58 43 52 53"
                     RenameCRS[4] = " * Target Bridge " + TPAD + ": " + HexTPAD
                     RenameCRS[5] = " *"
-                    RenameCRS[6] = " * Add Rename EFI/OC/config.plist"
-                    RenameCRS[7] = " * Use this script to generate valid OpenCore renames:"
-                    RenameCRS[8] = " * https://github.com/corpnewt/ACPIRename"
+                    RenameCRS[6] = " * Add Rename EFI/OC/config.plist (ACPI -> Patch)"
+                    if let dsdtBin = ACPIRename.compileDSLIfNeeded(dslPath: DSDTFile),
+                       let pCRS = ACPIRename.generateUniqueRename(dsdtData: dsdtBin, target: "_CRS", replacement: "XCRS", deviceHint: TPAD, acpiBasePath: "\\_SB.PCI0.I2C\(scope).\(TPAD)") {
+                        RenameCRS[7] = " * Comment: \(pCRS.comment)" + (pCRS.base.isEmpty ? "" : "\n * Base: \(pCRS.base)")
+                        RenameCRS[8] = " * Find: \(pCRS.findHex) | Replace: \(pCRS.replaceHex)"
+                    } else {
+                        RenameCRS[7] = " * Generated via ACPIRename logic (by corpnewt: https://github.com/corpnewt/ACPIRename)"
+                        RenameCRS[8] = ""
+                    }
                     
                     var RenameUSTP = [String](repeating: "", count: 3)
                     RenameUSTP[0] = " * "
@@ -1006,9 +1073,36 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
                     RenameLabel.string += "    Find SSCN:          53 53 43 4E\n"
                     RenameLabel.string += "    Replace XSCN:       58 53 43 4E\n\n"
                 }
-                RenameLabel.string += "    Add Rename EFI/OC/config.plist\n"
-                RenameLabel.string += "    Use ACPIRename to generate valid OpenCore ACPI patches:\n"
-                RenameLabel.string += "    https://github.com/corpnewt/ACPIRename"
+                RenameLabel.string += "    Add Rename EFI/OC/config.plist (ACPI -> Patch)\n"
+                var ocPatches: [ACPIRenamePatch] = []
+                if let dsdtBin = ACPIRename.compileDSLIfNeeded(dslPath: DSDTFile) {
+                    if let pCRS = ACPIRename.generateUniqueRename(dsdtData: dsdtBin, target: "_CRS", replacement: "XCRS", deviceHint: TPAD, acpiBasePath: "\\_SB.PCI0.I2C\(scope).\(TPAD)") {
+                        ocPatches.append(pCRS)
+                    }
+                    if InterruptEnabled && ExGPIO && (APICPIN > 47 || (APICPIN == 0 && ExAPIC)),
+                       let pSTA = ACPIRename.generateUniqueRename(dsdtData: dsdtBin, target: "_STA", replacement: "XSTA", deviceHint: "GPI0") {
+                        ocPatches.append(pSTA)
+                    }
+                    if ExUSTP && BlockI2C == false,
+                       let pUSTP = ACPIRename.generateUniqueRename(dsdtData: dsdtBin, target: "USTP", replacement: "XSTP", isNameOp: true) {
+                        ocPatches.append(pUSTP)
+                    } else if ExUSTP == false && ExSSCN && ExFMCN == false && CPUChoice == 1 && BlockI2C == false,
+                              let pSSCN = ACPIRename.generateUniqueRename(dsdtData: dsdtBin, target: "SSCN", replacement: "XSCN", isNameOp: true) {
+                        ocPatches.append(pSSCN)
+                    }
+                }
+                if ocPatches.isEmpty {
+                    let hasAML = (ACPIRename.compileDSLIfNeeded(dslPath: DSDTFile)?.count ?? 0) > 0
+                    RenameLabel.string += "    - Note: No unique _CRS method found for \(TPAD) in DSDT (AML loaded: \(hasAML)). Check if \(TPAD) is defined in an external SSDT.\n\n"
+                }
+                for p in ocPatches {
+                    RenameLabel.string += "    - Comment:  \(p.comment)\n"
+                    if !p.base.isEmpty {
+                        RenameLabel.string += "      Base:     \(p.base)\n"
+                    }
+                    RenameLabel.string += "      Find:     \(p.findHex)  [Base64: \(p.findBase64)]\n"
+                    RenameLabel.string += "      Replace:  \(p.replaceHex)  [Base64: \(p.replaceBase64)]\n\n"
+                }
                 if PollingEnabled {
                     RenameLabel.string += "    VoodooI2C Polling Mode Options\n"
                     RenameLabel.string += "    - Boot-arg (NVRAM -> boot-args): -vi2c-force-polling\n"
@@ -1051,9 +1145,15 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
                 CNL_H_SPED[2] = " * Replace XSCN:       58 53 43 4E"
                 CNL_H_SPED[3] = " */"
             }
+            if CNL_H_SPED[0] == "" {
+                CNL_H_SPED[0] = "/*\n * Purpose:  Provides SSCN (Standard Mode, 100 kHz) and FMCN (Fast Mode, 400 kHz) I2C bus clock timing packages (SCL High, SCL Low, SDA Hold) for controller I2C\(scope) so VoodooI2C can initialize bus speed properly."
+                CNL_H_SPED[1] = " * OpenCore: Place SSDT-I2C\(scope)-SPED.aml into EFI/OC/ACPI and enable it in config.plist -> ACPI -> Add"
+                CNL_H_SPED[2] = " * Clover:   Place SSDT-I2C\(scope)-SPED.aml into EFI/CLOVER/ACPI/patched"
+                CNL_H_SPED[3] = " */"
+            }
             CNL_H_SPED[4] = "DefinitionBlock(\"\", \"SSDT\", 2, \"HACK\", \"I2C\(scope)SPED\", 0)"
             CNL_H_SPED[5] = "{"
-            CNL_H_SPED[6] = "    External(_SB_.PCI0.I2C" + scope + ", DeviceObj)"
+            CNL_H_SPED[6] = "    External(_SB.PCI0.I2C" + scope + ", DeviceObj)"
             CNL_H_SPED[7] = "    External(SSD" + scope + ", IntObj)"
             CNL_H_SPED[8] = "    External(SSH" + scope + ", IntObj)"
             CNL_H_SPED[9] = "    External(SSL" + scope + ", IntObj)"
@@ -1195,56 +1295,6 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
     }
     
     @IBAction func SaveLog(_ sender: Any) {
-        let a = Process()
-        let pipe = Pipe()
-        a.standardOutput = pipe
-        a.launchPath = "/usr/bin/who"
-        a.launch()
-        a.waitUntilExit()
-        let outdata = pipe.fileHandleForReading.availableData
-        let outputString = String(data: outdata, encoding: String.Encoding.utf8)!
-        let timeline = outputString.components(separatedBy: "\n")[0]
-        let month = timeline.components(separatedBy: " ").filter{$0 != ""}[2]//time.components(separatedBy: " ")[0]
-        let date = Date()
-        let dateFormat = DateFormatter()
-        dateFormat.dateFormat = "yyyy"
-        let year = dateFormat.string(from: date)
-        var month_num:String = ""
-        switch month {
-        case "Jan":
-            month_num = "1"
-        case "Feb":
-            month_num = "2"
-        case "Mar":
-            month_num = "3"
-        case "Apr":
-            month_num = "4"
-        case "May":
-            month_num = "5"
-        case "Jun":
-            month_num = "6"
-        case "Jul":
-            month_num = "7"
-        case "Aug":
-            month_num = "8"
-        case "Sept":
-            month_num = "9"
-        case "Oct":
-            month_num = "10"
-        case "Nov":
-            month_num = "11"
-        case "Dec":
-            month_num = "12"
-        default:
-            print("default")
-        }
-        var curDate:String = ""
-        curDate = "\(year)-\(month_num)-\(timeline.components(separatedBy: " ").filter{$0 != ""}[3]) \(timeline.components(separatedBy: " ").filter{$0 != ""}[4]):00"
-        let dateFormatter = DateFormatter.init()
-        dateFormatter.dateFormat = "yyyy-MM-dd HH:mm:ss"
-        var dateDate = dateFormatter.date(from: curDate)!
-        dateDate = dateDate - 60
-        curDate = dateFormatter.string(from: dateDate)
         let b = Process()
         let pipe1 = Pipe()
         b.standardOutput = pipe1
@@ -1489,8 +1539,19 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
             ioregPCI.launchPath = "/usr/sbin/ioreg"
             ioregPCI.arguments = ["-x", "-n", "PCI0", "-r", "-d", "3"]
             ioregPCI.launch()
-            let PCIdata = pipePCI.fileHandleForReading.readDataToEndOfFile()
-            let PCIStrings = String(data: PCIdata, encoding: String.Encoding.utf8)!.components(separatedBy: "\n")
+            var PCIdata = pipePCI.fileHandleForReading.readDataToEndOfFile()
+            var PCIOutput = String(data: PCIdata, encoding: String.Encoding.utf8)!
+            if !PCIOutput.contains("I2C") {
+                let ioregPC00 = Process()
+                let pipePC00 = Pipe()
+                ioregPC00.standardOutput = pipePC00
+                ioregPC00.launchPath = "/usr/sbin/ioreg"
+                ioregPC00.arguments = ["-x", "-n", "PC00", "-r", "-d", "3"]
+                ioregPC00.launch()
+                PCIdata = pipePC00.fileHandleForReading.readDataToEndOfFile()
+                PCIOutput = String(data: PCIdata, encoding: String.Encoding.utf8)!
+            }
+            let PCIStrings = PCIOutput.components(separatedBy: "\n")
             var I2CCount:Int = 0
             for line in 0..<PCIStrings.count {
                 if PCIStrings[line].contains("I2C") {
@@ -1607,7 +1668,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
     }
     
     func application(_ sender: NSApplication, openFile filename: String) -> Bool {
-        DSDTFile = filename
+        DSDTFile = ACPIRename.registerInputFile(path: filename)
         DSDTPath.stringValue = DSDTFile
         verbose(text: "\(DSDTFile)\n")
         MainTab.selectTabViewItem(GenSSDTTab)

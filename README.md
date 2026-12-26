@@ -65,6 +65,8 @@ This software is released under the [MIT License](/LICENSE)
 - Steve Zheng [(@stevezhengshiqi)](https://github.com/stevezhengshiqi) for testing and bug reporting
 - http://patorjk.com for the amazing ASCII Art font `Impossible`
 
+- [corpnewt](https://github.com/corpnewt/ACPIRename) for the **ACPIRename** unique ACPI patch generation logic
+
 ### GenI2C Credits Evolution (2024–2026)
 - Massimiliano [(@mbarbierato)](https://github.com/mbarbierato) — All this was possible.
 - Baio1977 [(@Baio1977)](https://github.com/Baio1977) — Resuming development, OpenCore Bootloader compatibility, `SSDT-TPAD`- `SSDT-TPNL` compilation bug fix, Italian localization, documentation updates, and much more.

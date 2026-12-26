@@ -128,8 +128,8 @@
 /* Class = "NSMenuItem"; title = "Hide GenI2C"; ObjectID = "Olw-nP-bQN"; */
 "Olw-nP-bQN.title" = "Hide GenI2C";
 
-/* Class = "NSButtonCell"; title = "CPU Whiskylake to Icelake (Point): CFL,CFL-R,CML,ICL"; ObjectID = "Oww-2F-PAh"; */
-"Oww-2F-PAh.title" = "CPU Whiskylake to Icelake (Point): CFL,CFL-R,CML,ICL";
+/* Class = "NSButtonCell"; title = "PCH-H / S (8th–14th Gen H, HX, S, K series)"; ObjectID = "Oww-2F-PAh"; */
+"Oww-2F-PAh.title" = "PCH-H / S (8th–14th Gen H, HX, S, K series)";
 
 /* Class = "NSToolbarItem"; label = "Diagnosis"; ObjectID = "P7V-Ww-1rB"; */
 "P7V-Ww-1rB.label" = "Diagnosis";
@@ -143,8 +143,8 @@
 /* Class = "NSTabViewItem"; label = "Tab"; ObjectID = "PHJ-AI-Dzw"; */
 "PHJ-AI-Dzw.label" = "Tab";
 
-/* Class = "NSButtonCell"; title = "CPU Laptop Asus,Lenovo : CFL,CFL-R,CML,ICL"; ObjectID = "Pjh-4X-YRV"; */
-"Pjh-4X-YRV.title" = "CPU Laptop Asus,Lenovo : CFL,CFL-R,CML,ICL";
+/* Class = "NSButtonCell"; title = "PCH-LP / U / P (8th–14th Gen U, P, G, Y series)"; ObjectID = "Pjh-4X-YRV"; */
+"Pjh-4X-YRV.title" = "PCH-LP / U / P (8th–14th Gen U, P, G, Y series)";
 
 /* Class = "NSTabViewItem"; label = "About"; ObjectID = "QIj-Cq-EPG"; */
 "QIj-Cq-EPG.label" = "About";
@@ -259,3 +259,11 @@
 
 /* Class = "NSMenuItem"; title = "Check for Updates…"; ObjectID = "BA1-0U-PD1"; */
 "BA1-0U-PD1.title" = "Check for Updates…";
+
+"7EY-Re-9wW.ibShadowedToolTip" = "Intel 4th & 5th Gen Core (e.g. 4200U, 4700HQ, 5200U, 5500U). Uses native APIC/GPIO mapping without modern PCH bus speed overrides.";
+"RDf-U8-Mrd.ibShadowedToolTip" = "Intel 6th & 7th Gen Core (e.g. 6200U, 6700HQ, 7200U, 7700HQ). Generates manual SSCN/FMCN bus speed packages and Sunrise Point GPIO offsets.";
+"Oww-2F-PAh.ibShadowedToolTip" = "High-performance laptops & desktops (H, HX, HK, S, K series — e.g. 8750H, 9750H, 10850H, 11800H, 12700H, 13700H, 14900K). Uses PCH-H GPIO offsets and generates SSDT-I2Cx-SPED.";
+"Pjh-4X-YRV.ibShadowedToolTip" = "Ultrabooks & thin laptops (U, P, G, Y series — e.g. 8265U, 8565U, 10210U, 1065G7, 1165G7, 1260P, 1355U). Uses PCH-LP GPIO pin offsets.";
+
+"dev-Itm-000.title" = "Common ACPI Names...";
+"dev-Hlp-Cel.title" = "How to find the exact 4-character Device Name:\n\n1. Open IORegistryExplorer and select \"IOACPIPlane\" from the top-left menu.\n2. Locate the I2C controllers (e.g. I2C0@150000, I2C1@150001) and read the child device name:\n     I2C0@150000  →  TPAD@1   (enter: TPAD)\n     I2C1@150001  →  TPNL@1   (enter: TPNL)\n\nIMPORTANT: WRITE IN UPPERCASE AND MATCH THE EXACT DEVICE CHARACTERS AS SHOWN IN IOREG (e.g. TPD0 ≠ tpd0).";

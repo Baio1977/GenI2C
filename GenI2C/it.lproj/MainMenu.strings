@@ -127,8 +127,8 @@
 /* Class = "NSMenuItem"; title = "Hide GenI2C"; ObjectID = "Olw-nP-bQN"; */
 "Olw-nP-bQN.title" = "Nascondi GenI2C";
 
-/* Class = "NSButtonCell"; title = "CPU Whiskylake to Icelake (Point): CFL,CFL-R,CML,ICL"; ObjectID = "Oww-2F-PAh"; */
-"Oww-2F-PAh.title" = "Whiskylake / Icelake (Point): CFL,CFL-R,CML,ICL";
+/* Class = "NSButtonCell"; title = "PCH-H / S (8ª–14ª Gen serie H, HX, S, K)"; ObjectID = "Oww-2F-PAh"; */
+"Oww-2F-PAh.title" = "PCH-H / S (8ª–14ª Gen serie H, HX, S, K)";
 
 /* Class = "NSToolbarItem"; label = "Diagnosis"; ObjectID = "P7V-Ww-1rB"; */
 "P7V-Ww-1rB.label" = "Diagnosi";
@@ -142,8 +142,8 @@
 /* Class = "NSTabViewItem"; label = "Tab"; ObjectID = "PHJ-AI-Dzw"; */
 "PHJ-AI-Dzw.label" = "Scheda";
 
-/* Class = "NSButtonCell"; title = "CPU Laptop Asus,Lenovo : CFL,CFL-R,CML,ICL"; ObjectID = "Pjh-4X-YRV"; */
-"Pjh-4X-YRV.title" = "CPU Laptop Asus, Lenovo : CFL,CFL-R,CML,ICL";
+/* Class = "NSButtonCell"; title = "PCH-LP / U / P (8ª–14ª Gen serie U, P, G, Y)"; ObjectID = "Pjh-4X-YRV"; */
+"Pjh-4X-YRV.title" = "PCH-LP / U / P (8ª–14ª Gen serie U, P, G, Y)";
 
 /* Class = "NSTabViewItem"; label = "About"; ObjectID = "QIj-Cq-EPG"; */
 "QIj-Cq-EPG.label" = "Info";
@@ -258,3 +258,11 @@
 
 /* Class = "NSMenuItem"; title = "Check for Updates…"; ObjectID = "BA1-0U-PD1"; */
 "BA1-0U-PD1.title" = "Controlla aggiornamenti…";
+
+"7EY-Re-9wW.ibShadowedToolTip" = "Processori Intel Core 4ª e 5ª Gen (es. 4200U, 4700HQ, 5200U, 5500U). Usa la mappatura APIC/GPIO nativa.";
+"RDf-U8-Mrd.ibShadowedToolTip" = "Processori Intel Core 6ª e 7ª Gen (es. 6200U, 6700HQ, 7200U, 7700HQ). Genera manualmente SSCN/FMCN e gli offset GPIO Sunrise Point.";
+"Oww-2F-PAh.ibShadowedToolTip" = "Notebook ad alte prestazioni e Desktop (serie H, HX, HK, S, K — es. 8750H, 9750H, 10850H, 11800H, 12700H, 13700H, 14900K). Usa gli offset GPIO PCH-H e genera SSDT-I2Cx-SPED.";
+"Pjh-4X-YRV.ibShadowedToolTip" = "Ultrabook e notebook sottili (serie U, P, G, Y — es. 8265U, 8565U, 10210U, 1065G7, 1165G7, 1260P, 1355U). Usa gli offset pin GPIO PCH-LP.";
+
+"dev-Itm-000.title" = "Nomi ACPI comuni...";
+"dev-Hlp-Cel.title" = "Come trovare il nome esatto (4 caratteri) del dispositivo:\n\n1. Apri IORegistryExplorer e seleziona \"IOACPIPlane\" dal menu in alto a sinistra.\n2. Individua i controller I2C (es. I2C0@150000, I2C1@150001) e leggi il nome della device sottostante:\n     I2C0@150000  →  TPAD@1   (scrivi: TPAD)\n     I2C1@150001  →  TPNL@1   (scrivi: TPNL)\n\nIMPORTANTE: SCRIVI MAIUSCOLO E RISPETTA I CARATTERI DELLE DEVICE COME VEDI SCRITTO IN IOREG (es. TPD0 ≠ tpd0).";

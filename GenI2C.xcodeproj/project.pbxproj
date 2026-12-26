@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		E16602D36B524453982FB7B5 /* ACPIRename.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04334EF61ADB4F8EA6F1E5EC /* ACPIRename.swift */; };
 		7773AD5E2B4C079800E761CC /* AppKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 7773AD582B4C062900E761CC /* AppKit.framework */; };
 		7773AD612B4C079A00E761CC /* CoreFoundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 7773AD5A2B4C063200E761CC /* CoreFoundation.framework */; };
 		7773AD632B4C079C00E761CC /* IOKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 7773AD5C2B4C063F00E761CC /* IOKit.framework */; };
@@ -40,6 +41,7 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		04334EF61ADB4F8EA6F1E5EC /* ACPIRename.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ACPIRename.swift; sourceTree = "<group>"; };
 		50DE26ED22B3446100B87104 /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/MainMenu.strings"; sourceTree = "<group>"; };
 		7773AD582B4C062900E761CC /* AppKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = AppKit.framework; path = System/Library/Frameworks/AppKit.framework; sourceTree = SDKROOT; };
 		7773AD5A2B4C063200E761CC /* CoreFoundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreFoundation.framework; path = System/Library/Frameworks/CoreFoundation.framework; sourceTree = SDKROOT; };
@@ -130,6 +132,7 @@
 			children = (
 				8B3271A8229A5E3D005FCBB7 /* AppDelegate.swift */,
 				8B511CC022C9B01E0082ED70 /* GenReadme.swift */,
+				04334EF61ADB4F8EA6F1E5EC /* ACPIRename.swift */,
 				8BB738DD22C65B430071A5D1 /* Problem diagnosis.swift */,
 				8B3271AA229A5E3E005FCBB7 /* Assets.xcassets */,
 				8B3271AC229A5E3E005FCBB7 /* MainMenu.xib */,
@@ -301,6 +304,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				8B511CC122C9B01E0082ED70 /* GenReadme.swift in Sources */,
+				E16602D36B524453982FB7B5 /* ACPIRename.swift in Sources */,
 				8BB738DE22C65B430071A5D1 /* Problem diagnosis.swift in Sources */,
 				8B3271A9229A5E3D005FCBB7 /* AppDelegate.swift in Sources */,
 			);
@@ -494,7 +498,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 1.5;
+				CURRENT_PROJECT_VERSION = 2.0;
 				DEAD_CODE_STRIPPING = YES;
 				INFOPLIST_FILE = GenI2C/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -502,7 +506,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 10.13;
-				MARKETING_VERSION = 1.5;
+				MARKETING_VERSION = 2.0;
 				MERGED_BINARY_TYPE = automatic;
 				PRODUCT_BUNDLE_IDENTIFIER = com.lhy.GenI2C;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -520,7 +524,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 1.5;
+				CURRENT_PROJECT_VERSION = 2.0;
 				DEAD_CODE_STRIPPING = YES;
 				INFOPLIST_FILE = GenI2C/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -528,7 +532,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 10.13;
-				MARKETING_VERSION = 1.5;
+				MARKETING_VERSION = 2.0;
 				MERGED_BINARY_TYPE = automatic;
 				PRODUCT_BUNDLE_IDENTIFIER = com.lhy.GenI2C;
 				PRODUCT_NAME = "$(TARGET_NAME)";

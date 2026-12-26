@@ -9,7 +9,7 @@
 " in your DSDT. Please input again or exit" = " nel tuo DSDT. Inserisci nuovamente o esci";
 "Input again" = "Inserisci di nuovo";
 "No native APIC found" = "Nessun APIC nativo trovato";
-"Failed to extract APIC Pin. Please input your APIC Pin in Hex, and start with \"0x\"" = "Impossibile estrarre l'APIC Pin. Inserisci l'APIC Pin in esadecimale iniziando con \"0x\"";
+"Failed to extract APIC Pin. Please input your APIC Pin in Hex, and start with \"0x\"" = "Impossibile estrarre automaticamente l'APIC Pin dal DSDT.\n\nCome trovarlo in IORegistryExplorer:\n1. Apri IORegistryExplorer (vista IOService) e cerca la device del touchpad (es. TPD0, TPAD, ELAN, SYNA).\n2. Seleziona il nodo e guarda nella finestra destra la voce \"IOInterruptSpecifiers\".\n3. Leggi il PRIMO byte esadecimale tra le parentesi angolari:\n    Esempio: <33 00 00 00 03 00 00 00>  →  scrivi 0x33\n    Esempio: <6d 00 00 00 03 00 00 00>  →  scrivi 0x6D\n\nInserisci il valore in esadecimale iniziando con \"0x\":";
 "Failed to extract I2C Device Path, please select your I2C Device Path:" = "Impossibile estrarre il percorso del dispositivo I2C, seleziona il percorso del tuo dispositivo I2C:";
 "Multiple" = "Multipli";
 " found in the DSDT\nWhich Path is the Correct one?" = " trovati nel DSDT\nQual è il percorso corretto?";
@@ -26,9 +26,9 @@
 "This is not a I2C Device!" = "Questo non è un dispositivo I2C!";
 "Report your bug" = "Segnala un bug";
 "Please open a new issue on Github" = "Apri una nuova segnalazione (Issue) su GitHub";
-"1. Opencore Bootloader : Put VoodooI2C and the Satellite into EFI/OC/Kext , generate rename(s) with (https://github.com) and insert in config.plist\n" = "1. Bootloader OpenCore: inserisci VoodooI2C e il relativo Satellite in EFI/OC/Kexts, genera i rename con (https://github.com) e aggiungili nel config.plist\n";
-"2. Clover Bootloader : Put VoodooI2C and the Satellite into Clover/Kexts/Other , place SSDT aml files into Clover/ACPI/patched add insert rename(s) in config.plist\n" = "2. Bootloader Clover: inserisci VoodooI2C e il relativo Satellite in Clover/Kexts/Other, copia i file SSDT .aml in Clover/ACPI/patched e inserisci i rename nel config.plist\n";
-"3.\n\n If you have problems here: https://github.com" = "3.\n\nSe riscontri problemi visita: https://github.com";
+"1. OpenCore Bootloader: Put VoodooI2C and the Satellite into EFI/OC/Kext , generate rename(s) with (https://github.com) and insert in config.plist\n" = "1. Bootloader OpenCore: inserisci VoodooI2C e il relativo Satellite in EFI/OC/Kexts, genera i rename con (https://github.com) e aggiungili nel config.plist\n";
+"2. Clover Bootloader : Put VoodooI2C and the Satellite into Clover/Kexts/Other , place SSDT aml files into Clover/ACPI/patched and insert rename(s) in config.plist\n" = "2. Clover Bootloader: Place VoodooI2C and its Satellite into Clover/Kexts/Other, copy SSDT .aml files into Clover/ACPI/patched, and insert the rename(s) into config.plist\n";
+"3. If you have problems, report them here: https://github.com" = "3.\n\nSe riscontri problemi visita: https://github.com";
 
 /* Terms of Use */
 "Terms of Use" = "Termini di utilizzo";
