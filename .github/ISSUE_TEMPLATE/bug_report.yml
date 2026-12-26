@@ -1,0 +1,34 @@
+name: "🐞 Bug Report"
+description: "Segnala un errore, un crash o un SSDT/rename errato / Report a bug or wrong SSDT/rename"
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: input
+    id: hardware
+    attributes:
+      label: "Laptop / Motherboard & CPU"
+      placeholder: "es. Dell XPS 13 9310 - Intel Core i7-1165G7"
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: "GenI2C & macOS Version"
+      placeholder: "es. GenI2C V2.0 - macOS Sequoia 15.x"
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: "Describe the issue / Descrivi il problema"
+      placeholder: "Spiega cosa è successo e qual era il risultato atteso..."
+    validations:
+      required: true
+  - type: textarea
+    id: files
+    attributes:
+      label: "Attach DSDT, generated SSDTs & GenI2C Log"
+      description: "Trascina qui lo zip con DSDT.dsl, la cartella generata da GenI2C e il log verboso / Drag & drop a zip with DSDT.dsl, generated SSDTs and verbose log"
+      placeholder: "Allega file .zip qui..."
+    validations:
+      required: false
