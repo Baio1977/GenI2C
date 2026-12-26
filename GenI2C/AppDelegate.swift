@@ -10,7 +10,9 @@ import Cocoa
 
 var CPUInfo:String = "", NativeDeviceName:String = "", NativePin = "", isVooLoaded:Bool = false, isNameFound:Bool = false, isPinFound:Bool = false
 var PCIRoot:String = "PCI0", GPI0Path:String = "\\_SB.PCI0.GPI0"
-var HasGNUMInINI:Bool = false, GPI0NeedsXSTA:Bool = true, GPI0HasGPEN:Bool = true, GPI0HasGPHD:Bool = true
+var HasGNUMInINI:Bool = false, GPI0NeedsXSTA:Bool = false, GPI0HasGPEN:Bool = true, GPI0HasGPHD:Bool = true, GPI0ExtraOneVars: [String] = []
+var AutoDetectedDevices: [DetectedI2CDevice] = []
+var IsAutoFlowActive: Bool = false
 var TPAD:String = "", Device:String = "", DSDTFile:String = "", Paranthesesopen:String = "", Paranthesesclose:String = "", DSDTLine:String = "", scope:String = "", Spacing:String = "", APICNAME:String = "", SLAVName:String = "", GPIONAME:String = "", APICPin:String = "", HexTPAD:String = "", BlockBus:String = "", HexBlockBus:String = "", FolderPath:String = "\(NSHomeDirectory())/Desktop/GenI2C-Interrupt", BlockSSDT = [String](repeating: "", count: 16), GPI0SSDT = [String](repeating: "", count: 16), ScopeSelect:String = "", RenameFile:String = "", HexI2C:String = "", HexI2X:String = ""
 var ManualGPIO = [String](repeating: "", count: 9), ManualAPIC = [String](repeating: "", count: 7),  ManualSPED = [String](repeating: "", count: 2), CRSInfo = [String](), OrigCRSInfo = [String](), CNL_H_SPED = [String](repeating: "", count: 48), Code = [String](), lines = [String](), IfLLess = [String](repeating: "", count: 6), IfLEqual = [String](repeating: "", count: 6), If2Brackets = [String](repeating: "", count: 6), MultiScope = [String](repeating: "", count: 6)
 var Matched:Bool = false, CRSPatched:Bool = false, ExUSTP:Bool = false, ExSSCN:Bool = false, ExFMCN:Bool = false, ExAPIC:Bool = false, ExSLAV:Bool = false, ExGPIO:Bool = false, CatchSpacing:Bool = false, APICNameLineFound:Bool = false, SLAVNameLineFound:Bool = false, GPIONameLineFound:Bool = false, InterruptEnabled:Bool = false, PollingEnabled:Bool = false, Hetero:Bool = false, BlockI2C:Bool = false, ExI2CM:Bool = false, ExBADR:Bool = false, ExADR0:Bool = false,ExHID2:Bool = false, ExTPID:Bool = false, ExTPLF:Bool = false, ExTPDF:Bool = false, LLess:Bool = false, LEqual:Bool = false, If2BracketsBool:Bool = false, MultiTPAD:Bool = false, MultiScopeBool:Bool = false
@@ -113,12 +115,15 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
     }
     
         @IBAction func SelectPresetDevice(_ sender: NSPopUpButton) {
-        if let title = sender.selectedItem?.title, title.count >= 4 {
-            let code = String(title.prefix(4))
-            DeviceName.stringValue = code
-            TPAD = code
-            Device = "Device (\(TPAD))"
-            Next2.isEnabled = true
+        if let title = sender.selectedItem?.title {
+            let cleanTitle = title.replacingOccurrences(of: "★ ", with: "")
+            if cleanTitle.count >= 4 {
+                let code = String(cleanTitle.prefix(4))
+                DeviceName.stringValue = code
+                TPAD = code
+                Device = "Device (\(TPAD))"
+                Next2.isEnabled = true
+            }
         }
     }
 
@@ -198,50 +203,168 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
         }
     }
 
+    func detectCPUChoiceAutomatically(dsdtText: String) -> Int {
+        let cleanCPU = CPUInfo.trimmingCharacters(in: .whitespacesAndNewlines)
+        var CPUModel = ""
+        if let range = cleanCPU.range(of: #"i[3579]-([0-9]{4,5}[A-Z0-9]*)"#, options: .regularExpression) {
+            let token = String(cleanCPU[range])
+            if let dash = token.firstIndex(of: "-") {
+                CPUModel = String(token[token.index(after: dash)...])
+            }
+        }
+        if Gen4ThisComputer.state.rawValue == 1 && !CPUModel.isEmpty {
+            if CPUModel.hasPrefix("6") { return 0 }
+            if CPUModel.hasPrefix("7") { return 1 }
+            if CPUModel.hasPrefix("8") {
+                if CPUModel.hasSuffix("H") { return 1 }
+                if CPUModel.hasPrefix("8130") || CPUModel.hasPrefix("8250") || CPUModel.hasPrefix("8350") || CPUModel.hasPrefix("8550") || CPUModel.hasPrefix("8650") {
+                    return 1
+                }
+                if CPUModel.hasSuffix("U") { return 2 }
+            }
+            if CPUModel.count >= 5, let gen = Int(CPUModel.prefix(2)), gen >= 10 && gen <= 14 {
+                if CPUModel.hasSuffix("U") || CPUModel.hasSuffix("P") || CPUModel.contains("G") { return 2 }
+                return 1
+            }
+        }
+        let hasPC00 = dsdtText.range(of: #"Device\s*\(\s*PC00\b"#, options: .regularExpression) != nil
+        if hasPC00 { return 2 }
+        if dsdtText.contains("0x9D60") || dsdtText.contains("0xA160") { return 0 }
+        if dsdtText.contains("0xA368") || dsdtText.contains("0x02E8") || dsdtText.contains("0x06E8") || dsdtText.contains("0x9DC5") { return 2 }
+        return -1
+    }
+
+    func populateDetectedDevicesInDropdown(_ devices: [DetectedI2CDevice], hideGenericPresets: Bool) {
+        guard let step2View = GenStep2.view else { return }
+        func findPopUp(in view: NSView) -> NSPopUpButton? {
+            if let pop = view as? NSPopUpButton { return pop }
+            for sub in view.subviews {
+                if let found = findPopUp(in: sub) { return found }
+            }
+            return nil
+        }
+        guard let popUp = findPopUp(in: step2View), let menu = popUp.menu else { return }
+        for item in menu.items where item.tag == 999 {
+            menu.removeItem(item)
+        }
+        for item in menu.items where item.tag != 999 && item != menu.items.first {
+            item.isHidden = hideGenericPresets && !devices.isEmpty
+        }
+        guard !devices.isEmpty else {
+            if let first = menu.items.first { popUp.select(first) }
+            return
+        }
+        var firstItem: NSMenuItem? = nil
+        for (idx, dev) in devices.enumerated() {
+            let item = NSMenuItem(
+                title: "★ \(dev.name) (\(dev.source == "IOACPIPlane" ? "Active" : "DSDT") on I2C\(dev.bus) - \(dev.kind))",
+                action: #selector(SelectPresetDevice(_:)),
+                keyEquivalent: ""
+            )
+            item.target = self
+            item.tag = 999
+            item.toolTip = "Detected via \(dev.source) on bus I2C\(dev.bus)"
+            menu.insertItem(item, at: 1 + idx)
+            if idx == 0 { firstItem = item }
+        }
+        if let first = firstItem, let firstDev = devices.first {
+            popUp.select(first)
+            DeviceName.stringValue = firstDev.name
+            TPAD = firstDev.name
+            Device = "Device (\(firstDev.name))"
+            Next2.isEnabled = true
+        }
+    }
+
+    func updateAutoDetectSummaryInStep4() {
+        let cpuNames = [
+            0: "6th Gen Skylake",
+            1: "7th Gen Kaby Lake / 8th Gen Kaby Lake-R & H/S/K",
+            2: "8th-14th Gen U/P/G/H (Whiskey/Comet/Tiger/Alder/Raptor Lake)",
+            3: "Manual / Custom"
+        ]
+        let cpuDesc = cpuNames[CPUChoice] ?? "Unknown"
+        let busDesc = scope.isEmpty ? (AutoDetectedDevices.first(where: { $0.name == TPAD })?.bus ?? "Auto") : scope
+        let srcDesc = (Gen4ThisComputer.state.rawValue == 1) ? "Live BIOS + IOACPIPlane" : "DSDT.dsl"
+
+        var summary = "======================================\n"
+        summary += "  AUTO-DETECTED CONFIGURATION\n"
+        summary += "======================================\n"
+        summary += "  • Target Device:  \(TPAD) (Bus I2C\(busDesc))\n"
+        summary += "  • PCI Root Bus:   \(PCIRoot)\n"
+        summary += "  • CPU Profile:    \(cpuDesc)\n"
+        summary += "  • Detection Mode: \(srcDesc)\n\n"
+        summary += "Choose Interrupt or Polling above and click Generate.\n"
+        summary += "(Click 'Back' to select a different device or CPU manually)"
+        RenameLabel.string = summary
+    }
+
     @IBAction func Next1(_ sender: Any) {
-        if Gen4ThisComputer.state.rawValue == 0 {
-            TabView.selectNextTabViewItem(Any?.self)
-        } else {
-            if DSDTFile.isEmpty, let liveDSL = ACPIRename.extractLiveDSDT() {
+        IsAutoFlowActive = false
+        AutoDetectedDevices.removeAll()
+
+        if Gen4ThisComputer.state.rawValue == 1 && DSDTFile.isEmpty {
+            if let liveDSL = ACPIRename.extractLiveDSDT() {
                 DSDTFile = liveDSL
                 DSDTPath.stringValue = "Live BIOS DSDT (\(NativeDeviceName))"
             }
-            TPAD = NativeDeviceName
-            Device = "Device (\(TPAD))"
-            HexTPAD = Data(TPAD.utf8).map{String(format: "%02x", $0)}.joined()
-            let cleanCPU = CPUInfo.trimmingCharacters(in: .whitespacesAndNewlines)
-            var CPUModel = ""
-            if let range = cleanCPU.range(of: #"i[3579]-([0-9]{4,5}[A-Z0-9]*)"#, options: .regularExpression) {
-                let token = String(cleanCPU[range])
-                if let dash = token.firstIndex(of: "-") {
-                    CPUModel = String(token[token.index(after: dash)...])
-                }
+        }
+
+        let dsdtText = (try? String(contentsOfFile: DSDTFile, encoding: .utf8)) ?? ""
+        var detected: [DetectedI2CDevice] = []
+        if Gen4ThisComputer.state.rawValue == 1 {
+            detected = ACPIRename.scanLiveIOACPIPlane()
+            if detected.isEmpty && !dsdtText.isEmpty {
+                detected = ACPIRename.scanDSDTDevices(dslText: dsdtText)
             }
-            if CPUModel.hasPrefix("6") {
-                CPUChoice = 0
-            } else if CPUModel.hasPrefix("7") {
-                CPUChoice = 1
-            } else if CPUModel.hasPrefix("8") {
-                if CPUModel.hasSuffix("H") {
-                    CPUChoice = 1
-                } else if CPUModel.hasSuffix("U") {
-                    CPUChoice = 2
-                } else {
-                    IssueLabel.stringValue += "This CPU Model (\(cleanCPU)) is not supported\n"
+        } else if !dsdtText.isEmpty {
+            detected = ACPIRename.scanDSDTDevices(dslText: dsdtText)
+        }
+        detected.sort { a, b in
+            if a.kind != b.kind { return a.kind == "Touchpad" }
+            return a.name < b.name
+        }
+        AutoDetectedDevices = detected
+
+        let autoCPU = detectCPUChoiceAutomatically(dsdtText: dsdtText)
+        if autoCPU != -1 {
+            CPUChoice = autoCPU
+            Next3.isEnabled = true
+            if TabView.tabViewItems.count > 2, let cpuView = TabView.tabViewItems[2].view {
+                func syncCPURadios(in view: NSView) {
+                    if let btn = view as? NSButton, btn.action == #selector(SelectCPU(_:)) {
+                        btn.state = (btn.tag == autoCPU) ? .on : .off
+                    }
+                    for sub in view.subviews { syncCPURadios(in: sub) }
                 }
-            } else if CPUModel.count >= 5, let gen = Int(CPUModel.prefix(2)), gen >= 10 && gen <= 14 {
-                if CPUModel.hasSuffix("U") || CPUModel.hasSuffix("P") || CPUModel.contains("G") {
-                    CPUChoice = 2
+                syncCPURadios(in: cpuView)
+            }
+        }
+
+        if Gen4ThisComputer.state.rawValue == 1 {
+            if detected.count == 1 {
+                let onlyDev = detected[0]
+                TPAD = onlyDev.name
+                Device = "Device (\(TPAD))"
+                HexTPAD = Data(TPAD.utf8).map { String(format: "%02x", $0) }.joined()
+                IsAutoFlowActive = true
+                if CPUChoice != -1 {
+                    Countline()
                 } else {
-                    CPUChoice = 1
+                    TabView.selectTabViewItem(GenStep2)
                 }
             } else {
-                IssueLabel.stringValue += "This CPU Model (\(cleanCPU)) is not supported\n"
+                IsAutoFlowActive = true
+                populateDetectedDevicesInDropdown(detected, hideGenericPresets: true)
+                TabView.selectTabViewItem(GenStep2)
             }
-            Countline()
+        } else {
+            IsAutoFlowActive = false
+            populateDetectedDevicesInDropdown(detected, hideGenericPresets: false)
+            TabView.selectTabViewItem(GenStep2)
         }
     }
-    
+
     @IBAction func Next3(_ sender: Any) {
         guard CPUChoice != -1 else { return }
         TabView.selectNextTabViewItem(Any?.self)
@@ -276,7 +399,13 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
         TabView.selectPreviousTabViewItem(Any?.self)
     }
     @IBAction func Back4(_ sender: Any) {
-        TabView.selectPreviousTabViewItem(Any?.self)
+        if IsAutoFlowActive {
+            IsAutoFlowActive = false
+            populateDetectedDevicesInDropdown(AutoDetectedDevices, hideGenericPresets: false)
+            TabView.selectTabViewItem(GenStep2)
+        } else {
+            TabView.selectPreviousTabViewItem(Any?.self)
+        }
     }
     
     func Countline() {
@@ -310,17 +439,38 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
         } else {
             GPI0Path = "\\_SB.\(PCIRoot).GPI0"
         }
+        ExAPIC = false
+        ExSLAV = false
+        ExGPIO = false
+        ExI2CM = false
+        CRSPatched = false
+        Hetero = false
+        APICNameLineFound = false
+        SLAVNameLineFound = false
+        GPIONameLineFound = false
+        CatchSpacing = false
+        scope = ""
+        TargetTPAD = 0
+        APICPIN = 0
+        GPIOPIN = 0
+        OrigCRSInfo = []
         HasGNUMInINI = false
         GPI0HasGPEN = true
         GPI0HasGPHD = true
-        GPI0NeedsXSTA = true
+        GPI0NeedsXSTA = false
+        GPI0ExtraOneVars = []
         if let gpi0Range = readString!.range(of: #"Device\s*\(\s*GPI0\s*\)\s*\{[\s\S]{0,1500}"#, options: .regularExpression) {
             let gpi0Snippet = String(readString![gpi0Range])
             GPI0HasGPEN = gpi0Snippet.contains("GPEN")
             GPI0HasGPHD = gpi0Snippet.contains("GPHD")
-            if !GPI0HasGPEN && GPI0HasGPHD {
-                GPI0NeedsXSTA = false
-                verbose(text: "GPI0._STA uses only GPHD: _STA -> XSTA rename not needed\n")
+            for candidateVar in ["SBRG", "GPDI"] where gpi0Snippet.contains(candidateVar) {
+                if !GPI0ExtraOneVars.contains(candidateVar) {
+                    GPI0ExtraOneVars.append(candidateVar)
+                }
+            }
+            if !GPI0HasGPEN && !GPI0HasGPHD && GPI0ExtraOneVars.isEmpty {
+                GPI0HasGPEN = true
+                GPI0HasGPHD = true
             }
         }
         var currentParentI2C:String = ""
@@ -410,10 +560,11 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
                 }
             })
         } else {
-            if Gen4ThisComputer.state.rawValue == 1 {
+            if Gen4ThisComputer.state.rawValue == 1 && CPUChoice != -1 {
                 TabView.selectTabViewItem(GenStep4)
+                updateAutoDetectSummaryInStep4()
             } else {
-                TabView.selectTabViewItem(at: 1)
+                TabView.selectTabViewItem(at: 2)
             }
             preAnalysis()
         }
@@ -557,9 +708,10 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
                         }
                     }
                     APICPinLine = i + 2
-                    let index1 = Code[APICPinLine].index(Code[APICPinLine].startIndex, offsetBy: Code[APICPinLine].positionOf(sub: "0x"))
-                    let index2 = Code[APICPinLine].index(Code[APICPinLine].startIndex, offsetBy: Code[APICPinLine].positionOf(sub: "0x") + 10)
-                    APICPIN = Int(strtoul(String(Code[APICPinLine][index1..<index2]), nil, 16))
+                    if APICPinLine < Code.count,
+                       let hexRange = Code[APICPinLine].range(of: #"0x[0-9A-Fa-f]+"#, options: .regularExpression) {
+                        APICPIN = Int(strtoul(String(Code[APICPinLine][hexRange]), nil, 16))
+                    }
                     verbose(text: "APIC Pin \(APICPIN)\n")
                 }
                 if Code[i].contains("I2cSerialBusV2 (0x") || Code[i].contains("I2cSerialBus (0x"){
@@ -696,6 +848,8 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
                 }
                 PatchCRS2APIC()
                 analysis3()
+            } else if ExAPIC == true {
+                analysis3()
             } else if ExAPIC == false && ExGPIO == true {
                 if InterruptEnabled == true {
                     PatchCRS2GPIO()
@@ -790,10 +944,10 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
                 verbose(text: "Start func : PatchCRS2GPIO")
                 for CRSLine in 0...n {
                     if CRSInfo[CRSLine].contains("Return (ConcatenateResTemplate") {
-                        if ExI2CM {
+                        if ExI2CM && CRSInfo[CRSLine].positionOf(sub: "BADR, ") >= 0 {
                             let index = CRSInfo[CRSLine].index(CRSInfo[CRSLine].startIndex, offsetBy: CRSInfo[CRSLine].positionOf(sub: "BADR, "))
                             CRSInfo[CRSLine] = String(CRSInfo[CRSLine][..<index]) + "\\_SB.\(PCIRoot).I2C" + scope + "." + TPAD + ".BADR, " + "\\_SB.\(PCIRoot).I2C" + scope + "." + TPAD + ".SPED)" + ", " + GPIONAME + "))"
-                        } else {
+                        } else if CRSInfo[CRSLine].positionOf(sub: ", SBF") >= 0 {
                             let index = CRSInfo[CRSLine].index(CRSInfo[CRSLine].startIndex, offsetBy: CRSInfo[CRSLine].positionOf(sub: ", SBF"))
                             CRSInfo[CRSLine] = String(CRSInfo[CRSLine][..<index]) + ", " + GPIONAME + "))"
                         }
@@ -807,58 +961,48 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
                 if CRSPatched == false {
                     verbose(text: "Error! No _CRS Patch Applied!")
                 }
-                GPI0SSDT[0] = #"/*"#
-                GPI0SSDT[1] = #" * OpenCore: Place SSDT-GPI0.aml into EFI/OC/ACPI and enable it in config.plist -> ACPI -> Add. Clover: Place SSDT-GPI0.aml into EFI/CLOVER/ACPI/patched"#
-                GPI0SSDT[2] = #" */"#
                 GPI0SSDT[0] = "/*\n * Purpose:  Enables the GPIO controller (GPI0) under macOS by setting GPEN = 1 and GPHD = 0 when _OSI(\"Darwin\") is active, allowing VoodooI2C GPIO pinning interrupts to work."
                 GPI0SSDT[1] = " * OpenCore: Place SSDT-GPI0.aml into EFI/OC/ACPI and enable it in config.plist -> ACPI -> Add"
                 GPI0SSDT[2] = " * Clover:   Place SSDT-GPI0.aml into EFI/CLOVER/ACPI/patched\n */"
-                if !GPI0HasGPEN && !GPI0HasGPHD {
-                    GPI0SSDT[3] = "DefinitionBlock(\"\", \"SSDT\", 2, \"HACK\", \"GPI0\", 0)"
-                    GPI0SSDT[4] = #"{"#
-                    GPI0SSDT[5] = "    External (\(GPI0Path), DeviceObj)"
-                    GPI0SSDT[6] = "    Scope (\(GPI0Path))"
-                    GPI0SSDT[7] = #"    {"#
-                    GPI0SSDT[8] = #"        Method (_STA, 0, NotSerialized)"#
-                    GPI0SSDT[9] = #"        {"#
-                    GPI0SSDT[10] = #"            If (_OSI ("Darwin")) { Return (0x0F) }"#
-                    GPI0SSDT[11] = #"            Return (Zero)"#
-                    GPI0SSDT[12] = #"        }"#
-                    GPI0SSDT[13] = #"    }"#
-                    GPI0SSDT[14] = #"}"#
-                    GPI0SSDT[15] = ""
-                } else {
-                    GPI0SSDT[3] = "DefinitionBlock(\"\", \"SSDT\", 2, \"HACK\", \"GPI0\", 0)"
-                    GPI0SSDT[4] = #"{"#
-                    GPI0SSDT[5] = GPI0HasGPEN ? #"    External (GPEN, FieldUnitObj)"# : ""
-                    GPI0SSDT[6] = GPI0HasGPHD ? #"    External (GPHD, FieldUnitObj)"# : ""
-                    GPI0SSDT[7] = #"    Scope (\)"#
-                    GPI0SSDT[8] = #"    {"#
-                    GPI0SSDT[9] = #"        If (_OSI ("Darwin"))"#
-                    GPI0SSDT[10] = #"        {"#
-                    GPI0SSDT[11] = GPI0HasGPEN ? #"            If (CondRefOf (GPEN)) { GPEN = One }"# : ""
-                    GPI0SSDT[12] = GPI0HasGPHD ? #"            If (CondRefOf (GPHD)) { GPHD = Zero }"# : ""
-                    GPI0SSDT[13] = #"        }"#
-                    GPI0SSDT[14] = #"    }"#
-                    GPI0SSDT[15] = #"}"#
+                var extLines: [String] = []
+                var setLines: [String] = []
+                if GPI0HasGPEN {
+                    extLines.append(#"    External (GPEN, FieldUnitObj)"#)
+                    setLines.append(#"            If (CondRefOf (GPEN)) { GPEN = One }"#)
                 }
-                var SSDT:String = ""
-                try! FileManager.default.createDirectory(atPath: FolderPath, withIntermediateDirectories: true, attributes: nil)
-                let path:String = FolderPath + "/SSDT-GPI0.dsl"
-                if FileManager.default.fileExists(atPath: path) {
-                    try! FileManager.default.removeItem(atPath: path)
-                    FileManager.default.createFile(atPath: path, contents: nil, attributes: nil)
-                } else {
-                    FileManager.default.createFile(atPath: path, contents: nil, attributes: nil)
+                if GPI0HasGPHD {
+                    extLines.append(#"    External (GPHD, FieldUnitObj)"#)
+                    setLines.append(#"            If (CondRefOf (GPHD)) { GPHD = Zero }"#)
                 }
+                for extraVar in GPI0ExtraOneVars {
+                    extLines.append("    External (\(extraVar), FieldUnitObj)")
+                    setLines.append("            If (CondRefOf (\(extraVar))) { \(extraVar) = One }")
+                }
+                GPI0SSDT[3] = "DefinitionBlock(\"\", \"SSDT\", 2, \"HACK\", \"GPI0\", 0)"
+                GPI0SSDT[4] = #"{"#
+                GPI0SSDT[5] = extLines.joined(separator: "\n")
+                GPI0SSDT[6] = ""
+                GPI0SSDT[7] = #"    Scope (\)"#
+                GPI0SSDT[8] = #"    {"#
+                GPI0SSDT[9] = #"        If (_OSI ("Darwin"))"#
+                GPI0SSDT[10] = #"        {"#
+                GPI0SSDT[11] = setLines.joined(separator: "\n")
+                GPI0SSDT[12] = ""
+                GPI0SSDT[13] = #"        }"#
+                GPI0SSDT[14] = #"    }"#
+                GPI0SSDT[15] = #"}"#
+                var SSDT = ""
+                let fileName = "SSDT-GPI0.dsl"
+                try? FileManager.default.createDirectory(atPath: FolderPath, withIntermediateDirectories: true, attributes: nil)
+                let path = FolderPath + "/\(fileName)"
                 for Genindex in 0...15 where !GPI0SSDT[Genindex].isEmpty {
                     SSDT += GPI0SSDT[Genindex] + "\n"
                 }
-                try! SSDT.write(toFile: path, atomically: true, encoding: String.Encoding.utf8)
+                try? SSDT.write(toFile: path, atomically: true, encoding: String.Encoding.utf8)
                 iasl(path: path)
             }
         }
-        
+
         func PatchCRS2APIC() {
             print("PatchCRS2APIC()")
             verbose(text: "Start func : PatchCRS2APIC()")
@@ -928,7 +1072,12 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
                         }
                     }
                 default:
-                    print("default")
+                    if APICPIN > 47 && APICPIN <= 79 {
+                        GPIOPIN = APICPIN - 24
+                        GPIOPIN2 = APICPIN + 72
+                    } else if APICPIN > 79 && APICPIN <= 119 {
+                        GPIOPIN = APICPIN - 24
+                    }
                 }
             }
         }
@@ -936,6 +1085,9 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
         func GenGPIO() {
             print("GenGPIO()")
             verbose(text: "Start func : GenGPIO()")
+            if GPIOPIN == 0 && APICPIN > 47 {
+                APIC2GPIO()
+            }
             ManualGPIO[0] = Spacing + "Name (SBFZ, ResourceTemplate ()"
             ManualGPIO[1] = Spacing + "{"
             ManualGPIO[2] = Spacing + "    GpioInt (Level, ActiveLow, Exclusive, PullUp, 0x0000,"
@@ -943,11 +1095,11 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
             ManualGPIO[4] = Spacing + "        )"
             ManualGPIO[5] = Spacing + "        {   // Pin list"
             if GPIOPIN2 == 0 {
-                ManualGPIO[6] = Spacing + "            0x" + String(format: "%0X", GPIOPIN)
+                ManualGPIO[6] = Spacing + "            0x" + String(format: "%04X", GPIOPIN)
             } else if GPIOPIN2 != 0 && GPIOPIN3 == 0 {
-                ManualGPIO[6] = Spacing + "            0x" + String(format: "%0X", GPIOPIN) + " // Try this if the first one doesn't work: 0x" + String(format: "%0X", GPIOPIN2)
+                ManualGPIO[6] = Spacing + "            0x" + String(format: "%04X", GPIOPIN) + " // Try this if the first one doesn't work: 0x" + String(format: "%04X", GPIOPIN2)
             } else {
-                ManualGPIO[6] = Spacing + "            0x" + String(format: "%0X", GPIOPIN) + " // Try the following ones if the first one doesn't work: 0x" + String(format: "%0X", GPIOPIN2) + " 0x" + String(format: "%0X", GPIOPIN3)
+                ManualGPIO[6] = Spacing + "            0x" + String(format: "%04X", GPIOPIN) + " // Try the following ones if the first one doesn't work: 0x" + String(format: "%04X", GPIOPIN2) + " 0x" + String(format: "%04X", GPIOPIN3)
             }
             ManualGPIO[7] = Spacing + "        }"
             ManualGPIO[8] = Spacing + "})"
@@ -1572,7 +1724,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
             let badgeRect = NSRect(x: rect.width - badgeW - margin, y: margin, width: badgeW, height: badgeH)
 
             let path = NSBezierPath(roundedRect: badgeRect, xRadius: badgeH / 2.2, yRadius: badgeH / 2.2)
-            NSColor(calibratedRed: 0.90, green: 0.10, blue: 0.12, alpha: 1.0).setFill()
+            NSColor.systemPurple.setFill()
             path.fill()
             NSColor.white.setStroke()
             path.lineWidth = 7

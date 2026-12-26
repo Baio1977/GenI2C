@@ -288,7 +288,15 @@ class ACPIRename {
             let off = found.lowerBound
             let prev = off > tableData.startIndex ? tableData[off - 1] : 0x00
             if prev != 0x2E && prev != 0x5E && prev != 0x5C && prev != 0x2F {
-                allTargetOffsets.append(off)
+                if isNameOp {
+                    if prev == 0x08 { allTargetOffsets.append(off) }
+                } else {
+                    let p2 = off >= tableData.startIndex + 2 ? tableData[off - 2] : 0x00
+                    let p3 = off >= tableData.startIndex + 3 ? tableData[off - 3] : 0x00
+                    if p2 == 0x14 || p3 == 0x14 {
+                        allTargetOffsets.append(off)
+                    }
+                }
             }
             range = found.upperBound..<tableData.endIndex
         }
@@ -395,5 +403,131 @@ class ACPIRename {
             range = found.upperBound..<data.endIndex
         }
         return count
+    }
+}
+
+
+struct DetectedI2CDevice: Equatable {
+    let name: String
+    let bus: String
+    let source: String
+    let kind: String
+}
+
+extension ACPIRename {
+    static func scanLiveIOACPIPlane() -> [DetectedI2CDevice] {
+        var foundDevices: [DetectedI2CDevice] = []
+        var iterator: io_iterator_t = 0
+        guard IORegistryCreateIterator(kIOMasterPortDefault, "IOACPIPlane", IOOptionBits(kIORegistryIterateRecursively), &iterator) == KERN_SUCCESS else {
+            return []
+        }
+        defer { IOObjectRelease(iterator) }
+
+        var entry = IOIteratorNext(iterator)
+        while entry != 0 {
+            defer {
+                IOObjectRelease(entry)
+                entry = IOIteratorNext(iterator)
+            }
+            var nameBuffer = [CChar](repeating: 0, count: 128)
+            guard IORegistryEntryGetName(entry, &nameBuffer) == KERN_SUCCESS else { continue }
+            let rawName = String(cString: nameBuffer)
+            let cleanName = rawName.components(separatedBy: "@").first?.trimmingCharacters(in: .whitespacesAndNewlines) ?? rawName
+
+            if cleanName.count == 4, cleanName.hasPrefix("I2C"), let busChar = cleanName.last, "01234567".contains(busChar) {
+                let busIdx = String(busChar)
+                var childIter: io_iterator_t = 0
+                if IORegistryEntryGetChildIterator(entry, "IOACPIPlane", &childIter) == KERN_SUCCESS {
+                    defer { IOObjectRelease(childIter) }
+                    var child = IOIteratorNext(childIter)
+                    while child != 0 {
+                        defer {
+                            IOObjectRelease(child)
+                            child = IOIteratorNext(childIter)
+                        }
+                        var childBuf = [CChar](repeating: 0, count: 128)
+                        if IORegistryEntryGetName(child, &childBuf) == KERN_SUCCESS {
+                            let childRaw = String(cString: childBuf)
+                            let childClean = childRaw.components(separatedBy: "@").first?.trimmingCharacters(in: .whitespacesAndNewlines) ?? childRaw
+                            if childClean.count == 4,
+                               !childClean.hasPrefix("I2C"),
+                               !childClean.hasPrefix("UCM"),
+                               childClean.range(of: #"^[A-Z0-9]{4}$"#, options: .regularExpression) != nil {
+                                let kind = classifyDeviceKind(name: childClean, snippet: "")
+                                let dev = DetectedI2CDevice(name: childClean, bus: busIdx, source: "IOACPIPlane", kind: kind)
+                                if !foundDevices.contains(dev) {
+                                    foundDevices.append(dev)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        return foundDevices
+    }
+
+    static func scanDSDTDevices(dslText: String) -> [DetectedI2CDevice] {
+        var results: [DetectedI2CDevice] = []
+        let lines = dslText.components(separatedBy: "\n")
+        var currentBus = ""
+        var i = 0
+        while i < lines.count {
+            let line = lines[i]
+            for b in ["0", "1", "2", "3", "4", "5", "6", "7"] {
+                if line.contains("I2C\(b)") && (line.contains("Scope (") || line.contains("Device (")) {
+                    currentBus = b
+                }
+            }
+            if let devRange = line.range(of: #"Device\s*\(\s*([A-Z0-9]{4})\s*\)"#, options: .regularExpression) {
+                let matchedStr = String(line[devRange])
+                let devName = matchedStr.replacingOccurrences(of: #"Device\s*\(\s*|\s*\)"#, with: "", options: .regularExpression)
+                if !devName.hasPrefix("I2C") && devName != "PCI0" && devName != "PC00" && devName != "GPI0" {
+                    var block: [String] = [line]
+                    var j = i + 1
+                    var braceBalance = line.filter { $0 == "{" }.count - line.filter { $0 == "}" }.count
+                    var started = braceBalance > 0
+                    while j < lines.count {
+                        let l = lines[j]
+                        block.append(l)
+                        let opens = l.filter { $0 == "{" }.count
+                        let closes = l.filter { $0 == "}" }.count
+                        if opens > 0 { started = true }
+                        braceBalance += opens - closes
+                        j += 1
+                        if started && braceBalance <= 0 { break }
+                    }
+                    let body = block.joined(separator: "\n")
+                    let isI2CHID = body.contains("PNP0C50") || body.lowercased().contains("3cdff6f7-4267-4555-ad05-b30a3d8938de")
+                    let isHardDisabled = body.range(of: #"Method\s*\(\s*_STA[\s\S]{0,80}\{\s*Return\s*\(\s*Zero\s*\)\s*\}"#, options: .regularExpression) != nil
+                    if isI2CHID && !isHardDisabled {
+                        var detectedBus = currentBus
+                        if let busMatch = body.range(of: #"_SB_?\.(?:PCI0|PC00)\.I2C([0-7])"#, options: .regularExpression) {
+                            let s = String(body[busMatch])
+                            if let last = s.last { detectedBus = String(last) }
+                        }
+                        let kind = classifyDeviceKind(name: devName, snippet: body)
+                        let dev = DetectedI2CDevice(name: devName, bus: detectedBus.isEmpty ? "?" : detectedBus, source: "DSDT", kind: kind)
+                        if !results.contains(dev) {
+                            results.append(dev)
+                        }
+                    }
+                    i = j
+                    continue
+                }
+            }
+            i += 1
+        }
+        return results
+    }
+
+    private static func classifyDeviceKind(name: String, snippet: String) -> String {
+        if name.hasPrefix("TPL") || name == "TPNL" || snippet.contains("TouchScreen") || snippet.contains("Digitizer") {
+            return "Touchscreen / Pen"
+        }
+        if name == "SHUB" {
+            return "Sensor Hub"
+        }
+        return "Touchpad"
     }
 }

@@ -37,7 +37,7 @@ for px in sizes {
         let badgeRect = NSRect(x: s - badgeW - margin, y: margin, width: badgeW, height: badgeH)
 
         let path = NSBezierPath(roundedRect: badgeRect, xRadius: badgeH / 2.2, yRadius: badgeH / 2.2)
-        NSColor(calibratedRed: 0.90, green: 0.10, blue: 0.12, alpha: 1.0).setFill()
+        NSColor.systemPurple.setFill()
         path.fill()
         NSColor.white.setStroke()
         path.lineWidth = max(1.0, s * 0.014)
