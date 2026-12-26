@@ -12,6 +12,8 @@ struct ACPIRenamePatch {
 
 class ACPIRename {
     static var loadedAMLData: Data? = nil
+    static var didAttemptCompile: Bool = false
+    static var loadedAMLTables: [String: Data] = [:]
     static var originalDSDTPath: String = ""
 
     static func extractLiveDSDT() -> String? {
@@ -20,46 +22,166 @@ class ACPIRename {
         defer { IOObjectRelease(entry) }
         guard let tables = IORegistryEntryCreateCFProperty(entry, "ACPI Tables" as CFString, kCFAllocatorDefault, 0)?.takeRetainedValue() as? [String: Data],
               let dsdtData = tables["DSDT"], dsdtData.count > 36 else { return nil }
-        let tempAML = NSTemporaryDirectory() + "GenI2C_Live_DSDT.aml"
-        let tempDSL = NSTemporaryDirectory() + "GenI2C_Live_DSDT.dsl"
-        try? FileManager.default.removeItem(atPath: tempAML)
-        try? FileManager.default.removeItem(atPath: tempDSL)
-        do {
-            try dsdtData.write(to: URL(fileURLWithPath: tempAML))
-        } catch {
-            return nil
-        }
-        loadedAMLData = dsdtData
-        originalDSDTPath = tempAML
-        if let iaslPath = Bundle.main.path(forResource: "iasl", ofType: nil) {
-            let task = Process()
-            task.launchPath = iaslPath
-            task.arguments = ["-p", tempDSL, "-d", tempAML]
-            task.launch()
-            task.waitUntilExit()
-        }
-        return FileManager.default.fileExists(atPath: tempDSL) ? tempDSL : nil
-    }
 
-    static func registerInputFile(path: String) -> String {
-        originalDSDTPath = path
-        let url = URL(fileURLWithPath: path)
-        if url.pathExtension.lowercased() == "aml" {
-            loadedAMLData = try? Data(contentsOf: url)
-            let tempDSL = NSTemporaryDirectory() + "GenI2C_input_DSDT.dsl"
-            try? FileManager.default.removeItem(atPath: tempDSL)
-            if let iaslPath = Bundle.main.path(forResource: "iasl", ofType: nil) {
+        loadedAMLData = dsdtData
+        loadedAMLTables.removeAll()
+
+        let tempDir = NSTemporaryDirectory() + "GenI2C_Live_ACPI"
+        try? FileManager.default.removeItem(atPath: tempDir)
+        try? FileManager.default.createDirectory(atPath: tempDir, withIntermediateDirectories: true, attributes: nil)
+
+        let mergedDSL = NSTemporaryDirectory() + "GenI2C_Live_DSDT.dsl"
+        try? FileManager.default.removeItem(atPath: mergedDSL)
+        originalDSDTPath = tempDir + "/DSDT.aml"
+
+        var combinedDSL = ""
+        let sortedKeys = tables.keys.sorted { a, b in
+            if a == "DSDT" { return true }
+            if b == "DSDT" { return false }
+            return a < b
+        }
+
+        let iaslPath = Bundle.main.path(forResource: "iasl", ofType: nil)
+
+        for key in sortedKeys {
+            guard let tData = tables[key], tData.count > 36 else { continue }
+            loadedAMLTables[key] = tData
+
+            let safeName = key.replacingOccurrences(of: "/", with: "_")
+            let amlPath = "\(tempDir)/\(safeName).aml"
+            let dslPath = "\(tempDir)/\(safeName).dsl"
+            try? tData.write(to: URL(fileURLWithPath: amlPath))
+
+            if let iasl = iaslPath {
                 let task = Process()
-                task.launchPath = iaslPath
-                task.arguments = ["-p", tempDSL, "-d", path]
+                task.launchPath = iasl
+                task.arguments = ["-p", dslPath, "-d", amlPath]
                 task.launch()
                 task.waitUntilExit()
             }
-            return FileManager.default.fileExists(atPath: tempDSL) ? tempDSL : path
-        } else {
-            loadedAMLData = nil
-            return path
+
+            if let dslText = try? String(contentsOfFile: dslPath, encoding: .utf8) {
+                combinedDSL += "\n// === ACPI_TABLE: \(key) ===\n" + dslText + "\n"
+            }
         }
+
+        guard !combinedDSL.isEmpty else { return nil }
+        do {
+            try combinedDSL.write(toFile: mergedDSL, atomically: true, encoding: .utf8)
+            return mergedDSL
+        } catch {
+            return nil
+        }
+    }
+
+    static func registerInputFile(path: String) -> String {
+        return registerInputPaths(paths: [path]) ?? path
+    }
+
+    static func registerInputPaths(paths: [String]) -> String? {
+        guard !paths.isEmpty else { return nil }
+        loadedAMLData = nil
+        didAttemptCompile = false
+        loadedAMLTables.removeAll()
+        originalDSDTPath = paths[0]
+
+        var allFiles: [URL] = []
+        let fm = FileManager.default
+        for p in paths {
+            var isDir: ObjCBool = false
+            if fm.fileExists(atPath: p, isDirectory: &isDir) {
+                if isDir.boolValue {
+                    if let items = try? fm.contentsOfDirectory(at: URL(fileURLWithPath: p), includingPropertiesForKeys: nil, options: [.skipsHiddenFiles]) {
+                        allFiles.append(contentsOf: items)
+                    }
+                } else {
+                    allFiles.append(URL(fileURLWithPath: p))
+                }
+            }
+        }
+
+        let acpiFiles = allFiles.filter { ["aml", "dsl", "asl"].contains($0.pathExtension.lowercased()) }
+            .sorted { a, b in
+                let aIsDSDT = a.lastPathComponent.uppercased().hasPrefix("DSDT")
+                let bIsDSDT = b.lastPathComponent.uppercased().hasPrefix("DSDT")
+                if aIsDSDT != bIsDSDT { return aIsDSDT }
+                return a.lastPathComponent < b.lastPathComponent
+            }
+
+        guard !acpiFiles.isEmpty else { return paths[0] }
+
+        // Caso singolo file .dsl / .asl (retrocompatibilità diretta)
+        if acpiFiles.count == 1 && ["dsl", "asl"].contains(acpiFiles[0].pathExtension.lowercased()) {
+            let singleURL = acpiFiles[0]
+            originalDSDTPath = singleURL.path
+            let baseNoExt = singleURL.deletingPathExtension().path
+            for ext in ["aml", "AML"] {
+                let candidate = baseNoExt + "." + ext
+                if let data = try? Data(contentsOf: URL(fileURLWithPath: candidate)), data.count > 36 {
+                    loadedAMLData = data
+                    loadedAMLTables[singleURL.deletingPathExtension().lastPathComponent] = data
+                    break
+                }
+            }
+            return singleURL.path
+        }
+
+        let tempDir = NSTemporaryDirectory() + "GenI2C_Input_ACPI"
+        try? fm.removeItem(atPath: tempDir)
+        try? fm.createDirectory(atPath: tempDir, withIntermediateDirectories: true, attributes: nil)
+
+        let mergedDSL = NSTemporaryDirectory() + "GenI2C_input_DSDT.dsl"
+        try? fm.removeItem(atPath: mergedDSL)
+
+        let iaslPath = Bundle.main.path(forResource: "iasl", ofType: nil)
+        var combinedDSL = ""
+        var processedBases = Set<String>()
+
+        for fileURL in acpiFiles {
+            let baseName = fileURL.deletingPathExtension().lastPathComponent
+            let ext = fileURL.pathExtension.lowercased()
+
+            if ext == "aml" {
+                if let data = try? Data(contentsOf: fileURL), data.count > 36 {
+                    loadedAMLTables[baseName] = data
+                    if baseName.uppercased().hasPrefix("DSDT") || loadedAMLData == nil {
+                        loadedAMLData = data
+                        originalDSDTPath = fileURL.path
+                    }
+                    let dslOut = "\(tempDir)/\(baseName).dsl"
+                    if let iasl = iaslPath {
+                        let task = Process()
+                        task.launchPath = iasl
+                        task.arguments = ["-p", dslOut, "-d", fileURL.path]
+                        task.launch()
+                        task.waitUntilExit()
+                    }
+                    if let text = try? String(contentsOfFile: dslOut, encoding: .utf8) {
+                        combinedDSL += "\n// === ACPI_TABLE: \(baseName) ===\n" + text + "\n"
+                        processedBases.insert(baseName)
+                    }
+                }
+            } else if (ext == "dsl" || ext == "asl") && !processedBases.contains(baseName) {
+                // Cerca eventuale .aml affiancato nella stessa cartella
+                let siblingAML = fileURL.deletingPathExtension().appendingPathExtension("aml")
+                if let data = try? Data(contentsOf: siblingAML), data.count > 36 {
+                    loadedAMLTables[baseName] = data
+                    if baseName.uppercased().hasPrefix("DSDT") || loadedAMLData == nil {
+                        loadedAMLData = data
+                    }
+                }
+                if let text = try? String(contentsOf: fileURL, encoding: .utf8) {
+                    combinedDSL += "\n// === ACPI_TABLE: \(baseName) ===\n" + text + "\n"
+                    processedBases.insert(baseName)
+                }
+            }
+        }
+
+        if combinedDSL.isEmpty {
+            return acpiFiles[0].path
+        }
+        try? combinedDSL.write(toFile: mergedDSL, atomically: true, encoding: .utf8)
+        return mergedDSL
     }
 
     static func compileDSLIfNeeded(dslPath: String) -> Data? {
@@ -76,60 +198,135 @@ class ACPIRename {
                 }
             }
         }
+        // Estrae e compila SOLO il blocco Device (TPD0) in <10ms per evitare blocchi su DSDT OEM grandi
+        let targetDSL = !originalDSDTPath.isEmpty ? originalDSDTPath : dslPath
+        if !targetDSL.isEmpty,
+           let dslText = try? String(contentsOfFile: targetDSL, encoding: .utf8),
+           let iaslPath = Bundle.main.path(forResource: "iasl", ofType: nil) {
+            let lines = dslText.components(separatedBy: "\n")
+            var snippetLines: [String] = []
+            var capturing = false
+            var braceBalance = 0
+            for l in lines {
+                if !capturing && l.range(of: #"Device\s*\(\s*(TPD|TPL|ELAN|SYNA|ALPS)[0-9A-Z]\s*\)"#, options: .regularExpression) != nil {
+                    capturing = true
+                }
+                if capturing {
+                    snippetLines.append(l)
+                    braceBalance += l.filter { $0 == "{" }.count
+                    braceBalance -= l.filter { $0 == "}" }.count
+                    if braceBalance <= 0 && snippetLines.count > 2 {
+                        break
+                    }
+                }
+            }
+            if !snippetLines.isEmpty {
+                let miniDSL = "DefinitionBlock(\"\", \"SSDT\", 2, \"HACK\", \"TMP\", 0)\n{\n" + snippetLines.joined(separator: "\n") + "\n}\n"
+                let tempDSL = NSTemporaryDirectory() + "GenI2C_mini_dev.dsl"
+                let tempAML = NSTemporaryDirectory() + "GenI2C_mini_dev.aml"
+                try? FileManager.default.removeItem(atPath: tempDSL)
+                try? FileManager.default.removeItem(atPath: tempAML)
+                try? miniDSL.write(toFile: tempDSL, atomically: true, encoding: .utf8)
+                let task = Process()
+                task.launchPath = iaslPath
+                task.arguments = ["-f", "-p", tempAML, tempDSL]
+                task.standardOutput = Pipe()
+                task.standardError = Pipe()
+                task.launch()
+                task.waitUntilExit()
+                if FileManager.default.fileExists(atPath: tempAML),
+                   let data = try? Data(contentsOf: URL(fileURLWithPath: tempAML)),
+                   data.count > 36 {
+                    loadedAMLData = data
+                    return data
+                }
+            }
+        }
         return nil
     }
 
     static func generateUniqueRename(dsdtData: Data, target: String, replacement: String, deviceHint: String = "", acpiBasePath: String = "", isNameOp: Bool = false) -> ACPIRenamePatch? {
+        let cleanDev = String(deviceHint.trimmingCharacters(in: .whitespacesAndNewlines).suffix(4))
+
+        // Se abbiamo più tabelle AML (DSDT + SSDT), cerca prima nella tabella che contiene il deviceHint (es. TPD0)
+        if !loadedAMLTables.isEmpty {
+            if cleanDev.count == 4, let devBytes = cleanDev.data(using: .ascii) {
+                let sortedTables = loadedAMLTables.sorted { a, b in
+                    if a.key == "DSDT" { return true }
+                    if b.key == "DSDT" { return false }
+                    return a.key < b.key
+                }
+                for (_, tableData) in sortedTables {
+                    if tableData.range(of: devBytes) != nil {
+                        if let patch = generateRenameInSingleTable(tableData: tableData, target: target, replacement: replacement, deviceHint: deviceHint, acpiBasePath: acpiBasePath, isNameOp: isNameOp) {
+                            return patch
+                        }
+                    }
+                }
+            }
+        }
+
+        return generateRenameInSingleTable(tableData: dsdtData, target: target, replacement: replacement, deviceHint: deviceHint, acpiBasePath: acpiBasePath, isNameOp: isNameOp)
+    }
+
+    private static func generateRenameInSingleTable(tableData: Data, target: String, replacement: String, deviceHint: String = "", acpiBasePath: String = "", isNameOp: Bool = false) -> ACPIRenamePatch? {
         guard target.count == 4, replacement.count == 4,
               let targetBytes = target.data(using: .ascii),
               let replaceBytes = replacement.data(using: .ascii) else { return nil }
 
         let cleanDev = String(deviceHint.trimmingCharacters(in: .whitespacesAndNewlines).suffix(4))
 
-        // 1. Trova TUTTE le occorrenze di targetBytes (es. "_CRS") nel DSDT binario
         var allTargetOffsets: [Int] = []
-        var range = dsdtData.startIndex..<dsdtData.endIndex
-        while let found = dsdtData.range(of: targetBytes, options: [], in: range) {
+        var range = tableData.startIndex..<tableData.endIndex
+        while let found = tableData.range(of: targetBytes, options: [], in: range) {
             let off = found.lowerBound
-            let prev = off > dsdtData.startIndex ? dsdtData[off - 1] : 0x00
+            let prev = off > tableData.startIndex ? tableData[off - 1] : 0x00
             if prev != 0x2E && prev != 0x5E && prev != 0x5C && prev != 0x2F {
                 allTargetOffsets.append(off)
             }
-            range = found.upperBound..<dsdtData.endIndex
+            range = found.upperBound..<tableData.endIndex
         }
 
         guard !allTargetOffsets.isEmpty else { return nil }
 
-        // 2. Individua l'occorrenza di targetBytes subito dopo cleanDev (es. "TPD0")
         var chosenDevOffset: Int? = nil
         var chosenTargetOffset: Int? = nil
         if cleanDev.count == 4, let devBytes = cleanDev.data(using: .ascii) {
-            var devRange = dsdtData.startIndex..<dsdtData.endIndex
-            while let dFound = dsdtData.range(of: devBytes, options: [], in: devRange) {
+            var devRange = tableData.startIndex..<tableData.endIndex
+            while let dFound = tableData.range(of: devBytes, options: [], in: devRange) {
                 let dOff = dFound.lowerBound
                 if let nextTarget = allTargetOffsets.first(where: { $0 > dOff }) {
                     chosenDevOffset = dOff
                     chosenTargetOffset = nextTarget
                     break
                 }
-                devRange = dFound.upperBound..<dsdtData.endIndex
+                devRange = dFound.upperBound..<tableData.endIndex
             }
+        }
+
+        // Se abbiamo cercato un dispositivo specifico (es. TPD0) ma non esiste in questa tabella, evita di prendere un _CRS a caso
+        if cleanDev.count == 4 && chosenTargetOffset == nil {
+            return nil
         }
 
         let targetOffset = chosenTargetOffset ?? allTargetOffsets[0]
         let prefix = cleanDev.isEmpty ? "" : "\(cleanDev): "
 
-        // 3. Prima prova a cercare un pattern globalmente univoco corto (<= 32 byte) senza Base
-        var leftPad = 0
-        var rightPad = 0
+        var leftPad = isNameOp ? 1 : 3
+        var rightPad = isNameOp ? 1 : 4
         var expandLeft = true
 
         while (leftPad + 4 + rightPad) <= 32 {
-            let start = max(dsdtData.startIndex, targetOffset - leftPad)
-            let end = min(dsdtData.endIndex, targetOffset + 4 + rightPad)
-            let slice = dsdtData[start..<end]
+            let start = max(tableData.startIndex, targetOffset - leftPad)
+            let end = min(tableData.endIndex, targetOffset + 4 + rightPad)
+            let slice = tableData[start..<end]
 
-            if countOccurrences(of: slice, in: dsdtData) == 1 {
+            // Verifica che la slice sia univoca non solo nella tabella corrente, ma su tutte le tabelle ACPI caricate!
+            let totalMatches = loadedAMLTables.isEmpty
+                ? countOccurrences(of: slice, in: tableData)
+                : loadedAMLTables.values.reduce(0) { $0 + countOccurrences(of: slice, in: $1) }
+
+            if totalMatches == 1 {
                 var replaceData = Data(slice)
                 let relOffset = targetOffset - start
                 replaceData.replaceSubrange(relOffset..<(relOffset + 4), with: replaceBytes)
@@ -144,9 +341,9 @@ class ACPIRename {
                 )
             }
 
-            if expandLeft && targetOffset - leftPad > dsdtData.startIndex {
+            if expandLeft && targetOffset - leftPad > tableData.startIndex {
                 leftPad += 1
-            } else if targetOffset + 4 + rightPad < dsdtData.endIndex {
+            } else if targetOffset + 4 + rightPad < tableData.endIndex {
                 rightPad += 1
             } else {
                 break
@@ -154,18 +351,16 @@ class ACPIRename {
             expandLeft.toggle()
         }
 
-        // 4. Se il metodo è duplicato su dispositivi gemelli (es. TPD0 vs TPD1, dove anche corpnewt/ACPIRename fallisce),
-        //    usa OpenCore `Base` (es. \_SB.PCI0.I2C1.TPD0) e calcola la firma corta univoca dentro quel dispositivo!
-        let scopeStart = chosenDevOffset ?? max(dsdtData.startIndex, targetOffset - 16)
-        let scopeEnd = min(dsdtData.endIndex, targetOffset + 256)
-        let localScope = dsdtData[scopeStart..<scopeEnd]
+        let scopeStart = chosenDevOffset ?? max(tableData.startIndex, targetOffset - 16)
+        let scopeEnd = min(tableData.endIndex, targetOffset + 256)
+        let localScope = tableData[scopeStart..<scopeEnd]
 
-        var lPad = isNameOp ? 1 : 3 // Include MethodOp (0x14 + PkgLength) o NameOp (0x08)
+        var lPad = isNameOp ? 1 : 3
         var rPad = 1
         while (lPad + 4 + rPad) <= 24 {
             let s = max(scopeStart, targetOffset - lPad)
             let e = min(scopeEnd, targetOffset + 4 + rPad)
-            let slice = dsdtData[s..<e]
+            let slice = tableData[s..<e]
             if countOccurrences(of: slice, in: localScope) == 1 {
                 var replaceData = Data(slice)
                 let relOffset = targetOffset - s

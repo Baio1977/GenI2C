@@ -10,6 +10,7 @@ import Cocoa
 
 var CPUInfo:String = "", NativeDeviceName:String = "", NativePin = "", isVooLoaded:Bool = false, isNameFound:Bool = false, isPinFound:Bool = false
 var PCIRoot:String = "PCI0", GPI0Path:String = "\\_SB.PCI0.GPI0"
+var HasGNUMInINI:Bool = false, GPI0NeedsXSTA:Bool = true, GPI0HasGPEN:Bool = true, GPI0HasGPHD:Bool = true
 var TPAD:String = "", Device:String = "", DSDTFile:String = "", Paranthesesopen:String = "", Paranthesesclose:String = "", DSDTLine:String = "", scope:String = "", Spacing:String = "", APICNAME:String = "", SLAVName:String = "", GPIONAME:String = "", APICPin:String = "", HexTPAD:String = "", BlockBus:String = "", HexBlockBus:String = "", FolderPath:String = "\(NSHomeDirectory())/Desktop/GenI2C-Interrupt", BlockSSDT = [String](repeating: "", count: 16), GPI0SSDT = [String](repeating: "", count: 16), ScopeSelect:String = "", RenameFile:String = "", HexI2C:String = "", HexI2X:String = ""
 var ManualGPIO = [String](repeating: "", count: 9), ManualAPIC = [String](repeating: "", count: 7),  ManualSPED = [String](repeating: "", count: 2), CRSInfo = [String](), OrigCRSInfo = [String](), CNL_H_SPED = [String](repeating: "", count: 48), Code = [String](), lines = [String](), IfLLess = [String](repeating: "", count: 6), IfLEqual = [String](repeating: "", count: 6), If2Brackets = [String](repeating: "", count: 6), MultiScope = [String](repeating: "", count: 6)
 var Matched:Bool = false, CRSPatched:Bool = false, ExUSTP:Bool = false, ExSSCN:Bool = false, ExFMCN:Bool = false, ExAPIC:Bool = false, ExSLAV:Bool = false, ExGPIO:Bool = false, CatchSpacing:Bool = false, APICNameLineFound:Bool = false, SLAVNameLineFound:Bool = false, GPIONameLineFound:Bool = false, InterruptEnabled:Bool = false, PollingEnabled:Bool = false, Hetero:Bool = false, BlockI2C:Bool = false, ExI2CM:Bool = false, ExBADR:Bool = false, ExADR0:Bool = false,ExHID2:Bool = false, ExTPID:Bool = false, ExTPLF:Bool = false, ExTPDF:Bool = false, LLess:Bool = false, LEqual:Bool = false, If2BracketsBool:Bool = false, MultiTPAD:Bool = false, MultiScopeBool:Bool = false
@@ -161,6 +162,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
                 openPanel.close()
                 let selectedPath = selectedURL.path
                 ACPIRename.loadedAMLData = nil
+                ACPIRename.loadedAMLTables.removeAll()
                 ACPIRename.originalDSDTPath = selectedPath
                 DSDTFile = selectedPath
                 self.DSDTPath.stringValue = selectedPath
@@ -169,7 +171,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
             }
         })
     }
-    
+
     @IBAction func Gen4ThisComputerAction(_ sender: NSButton) {
         if sender.state == .on {
             if DSDTFile.isEmpty || DSDTPath.stringValue.hasPrefix("Live BIOS DSDT") {
@@ -299,11 +301,24 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
         Paranthesesopen = ""
         Paranthesesclose = ""
         total = 0
-        PCIRoot = (readString!.contains("Device (PC00)") || readString!.contains("Scope (_SB.PC00)") || readString!.contains("Scope (\\_SB.PC00)")) ? "PC00" : "PCI0"
+        PCIRoot = (readString!.range(of: #"\bPC00\b"#, options: .regularExpression) != nil) ? "PC00" : "PCI0"
         if readString!.contains("Scope (_SB)\n    {\n        Device (GPI0)") || readString!.contains("Scope (\\_SB)\n    {\n        Device (GPI0)") || readString!.contains("Scope (_SB.GPI0)") || readString!.contains("Scope (\\_SB.GPI0)") {
             GPI0Path = "\\_SB.GPI0"
         } else {
             GPI0Path = "\\_SB.\(PCIRoot).GPI0"
+        }
+        HasGNUMInINI = false
+        GPI0HasGPEN = true
+        GPI0HasGPHD = true
+        GPI0NeedsXSTA = true
+        if let gpi0Range = readString!.range(of: #"Device\s*\(\s*GPI0\s*\)\s*\{[\s\S]{0,1500}"#, options: .regularExpression) {
+            let gpi0Snippet = String(readString![gpi0Range])
+            GPI0HasGPEN = gpi0Snippet.contains("GPEN")
+            GPI0HasGPHD = gpi0Snippet.contains("GPHD")
+            if !GPI0HasGPEN && GPI0HasGPHD {
+                GPI0NeedsXSTA = false
+                verbose(text: "GPI0._STA uses only GPHD: _STA -> XSTA rename not needed\n")
+            }
         }
         var currentParentI2C:String = ""
         while line < count
@@ -496,6 +511,10 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
                     TabView.selectTabViewItem(GenStep2)
                     return
                 }
+                if Code[i].contains("GNUM (") || Code[i].contains("GNUM(") {
+                    HasGNUMInINI = true
+                    verbose(text: "Dynamic GNUM() GPIO pin assignment detected in \(TPAD)\n")
+                }
                 if Code[i].contains("GpioInt"){
                     if ExGPIO == true {
                         ExGPIO = true
@@ -679,9 +698,20 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
                     PatchCRS2GPIO()
                 }
                 if PollingEnabled == true {
-                    APICPIN = 63
-                    APICNAME = "SBFX"
-                    PatchCRS2APIC()
+                    if HasGNUMInINI {
+                        for CRSLine in 0...n {
+                            if CRSInfo[CRSLine].contains("Return (ConcatenateResTemplate") {
+                                let indentEnd = CRSInfo[CRSLine].positionOf(sub: "Return")
+                                let indent = indentEnd > 0 ? String(CRSInfo[CRSLine].prefix(indentEnd)) : "                "
+                                CRSInfo[CRSLine] = indent + "Return (" + SLAVName + ")"
+                                CRSPatched = true
+                            }
+                        }
+                    } else {
+                        APICPIN = 63
+                        APICNAME = "SBFX"
+                        PatchCRS2APIC()
+                    }
                 }
                 analysis3()
             } else if (ExAPIC && (APICPIN > 47 || APICPIN == 0) && InterruptEnabled && ExGPIO == false && APICPIN == 0) || (ExAPIC == false && ExGPIO == false && ExSLAV && InterruptEnabled) {
@@ -759,7 +789,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
                     if CRSInfo[CRSLine].contains("Return (ConcatenateResTemplate") {
                         if ExI2CM {
                             let index = CRSInfo[CRSLine].index(CRSInfo[CRSLine].startIndex, offsetBy: CRSInfo[CRSLine].positionOf(sub: "BADR, "))
-                            CRSInfo[CRSLine] = String(CRSInfo[CRSLine][..<index]) + "\\_SB.PCI0.I2C" + scope + "." + TPAD + ".BADR, " + "\\_SB.PCI0.I2C" + scope + "." + TPAD + ".SPED)" + ", " + GPIONAME + "))"
+                            CRSInfo[CRSLine] = String(CRSInfo[CRSLine][..<index]) + "\\_SB.\(PCIRoot).I2C" + scope + "." + TPAD + ".BADR, " + "\\_SB.\(PCIRoot).I2C" + scope + "." + TPAD + ".SPED)" + ", " + GPIONAME + "))"
                         } else {
                             let index = CRSInfo[CRSLine].index(CRSInfo[CRSLine].startIndex, offsetBy: CRSInfo[CRSLine].positionOf(sub: ", SBF"))
                             CRSInfo[CRSLine] = String(CRSInfo[CRSLine][..<index]) + ", " + GPIONAME + "))"
@@ -782,14 +812,14 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
                 GPI0SSDT[2] = " * Clover:   Place SSDT-GPI0.aml into EFI/CLOVER/ACPI/patched\n */"
                 GPI0SSDT[3] = "DefinitionBlock(\"\", \"SSDT\", 2, \"HACK\", \"GPI0\", 0)"
                 GPI0SSDT[4] = #"{"#
-                GPI0SSDT[5] = #"    External (GPEN, FieldUnitObj)"#
-                GPI0SSDT[6] = #"    External (GPHD, FieldUnitObj)"#
+                GPI0SSDT[5] = GPI0HasGPEN ? #"    External (GPEN, FieldUnitObj)"# : ""
+                GPI0SSDT[6] = GPI0HasGPHD ? #"    External (GPHD, FieldUnitObj)"# : ""
                 GPI0SSDT[7] = #"    Scope (\)"#
                 GPI0SSDT[8] = #"    {"#
                 GPI0SSDT[9] = #"        If (_OSI ("Darwin"))"#
                 GPI0SSDT[10] = #"        {"#
-                GPI0SSDT[11] = #"            If (CondRefOf (GPEN)) { GPEN = One }"#
-                GPI0SSDT[12] = #"            If (CondRefOf (GPHD)) { GPHD = Zero }"#
+                GPI0SSDT[11] = GPI0HasGPEN ? #"            If (CondRefOf (GPEN)) { GPEN = One }"# : ""
+                GPI0SSDT[12] = GPI0HasGPHD ? #"            If (CondRefOf (GPHD)) { GPHD = Zero }"# : ""
                 GPI0SSDT[13] = #"        }"#
                 GPI0SSDT[14] = #"    }"#
                 GPI0SSDT[15] = #"}"#
@@ -802,7 +832,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
                 } else {
                     FileManager.default.createFile(atPath: path, contents: nil, attributes: nil)
                 }
-                for Genindex in 0...15{
+                for Genindex in 0...15 where !GPI0SSDT[Genindex].isEmpty {
                     SSDT += GPI0SSDT[Genindex] + "\n"
                 }
                 try! SSDT.write(toFile: path, atomically: true, encoding: String.Encoding.utf8)
@@ -817,7 +847,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
                 if CRSInfo[CRSLine].contains("Return (ConcatenateResTemplate") {
                     if ExI2CM && CRSInfo[CRSLine].positionOf(sub: "BADR, ") >= 0 {
                         let index = CRSInfo[CRSLine].index(CRSInfo[CRSLine].startIndex, offsetBy: CRSInfo[CRSLine].positionOf(sub: "BADR, "))
-                        CRSInfo[CRSLine] = String(CRSInfo[CRSLine][..<index]) + "\\_SB.PCI0.I2C" + scope + "." + TPAD + ".BADR, " + "\\_SB.PCI0.I2C" + scope + "." + TPAD + ".SPED)" + ", " + APICNAME + "))"
+                        CRSInfo[CRSLine] = String(CRSInfo[CRSLine][..<index]) + "\\_SB.\(PCIRoot).I2C" + scope + "." + TPAD + ".BADR, " + "\\_SB.\(PCIRoot).I2C" + scope + "." + TPAD + ".SPED)" + ", " + APICNAME + "))"
                     } else if CRSInfo[CRSLine].positionOf(sub: ", SBF") >= 0 {
                         let index = CRSInfo[CRSLine].index(CRSInfo[CRSLine].startIndex, offsetBy: CRSInfo[CRSLine].positionOf(sub: ", SBF"))
                         CRSInfo[CRSLine] = String(CRSInfo[CRSLine][..<index]) + ", " + APICNAME + "))"
@@ -920,8 +950,8 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
             print("GenSSDT()")
             verbose(text: "Start func : GenSSDT")
             if InterruptEnabled || PollingEnabled {
-                if ExAPIC == false && ExGPIO == false && APICPIN < 47 {
-                    
+                if (ExAPIC == false && ExGPIO == false && APICPIN < 47) || (InterruptEnabled && ExGPIO && !ExAPIC && HasGNUMInINI) {
+                    verbose(text: "Native GpioInt with GNUM() detected: _CRS override SSDT not needed for Interrupt mode.\n")
                 } else {
                     try! FileManager.default.createDirectory(atPath: FolderPath, withIntermediateDirectories: true, attributes: nil)
                     let path:String = FolderPath + "/SSDT-" + TPAD + ".dsl"
@@ -941,7 +971,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
                     RenameCRS[5] = " *"
                     RenameCRS[6] = " * Add Rename EFI/OC/config.plist (ACPI -> Patch)"
                     if let dsdtBin = ACPIRename.compileDSLIfNeeded(dslPath: DSDTFile),
-                       let pCRS = ACPIRename.generateUniqueRename(dsdtData: dsdtBin, target: "_CRS", replacement: "XCRS", deviceHint: TPAD, acpiBasePath: "\\_SB.PCI0.I2C\(scope).\(TPAD)") {
+                       let pCRS = ACPIRename.generateUniqueRename(dsdtData: dsdtBin, target: "_CRS", replacement: "XCRS", deviceHint: TPAD, acpiBasePath: "\\_SB.\(PCIRoot).I2C\(scope).\(TPAD)") {
                         RenameCRS[7] = " * Comment: \(pCRS.comment)" + (pCRS.base.isEmpty ? "" : "\n * Base: \(pCRS.base)")
                         RenameCRS[8] = " * Find: \(pCRS.findHex) | Replace: \(pCRS.replaceHex)"
                     } else {
@@ -959,15 +989,15 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
                     var Filehead = [String](repeating: "", count: 36)
                     Filehead[0] = #"DefinitionBlock("", "SSDT", 2, "HACK", "I2CPatch", 0)"#
                     Filehead[1] = "{"
-                    Filehead[2] = "    External(_SB.PCI0.I2C" + scope + ", DeviceObj)"
-                    Filehead[3] = "    External(_SB.PCI0.I2C" + scope + "." + TPAD + ", DeviceObj)"
+                    Filehead[2] = "    External(_SB.\(PCIRoot).I2C" + scope + ", DeviceObj)"
+                    Filehead[3] = "    External(_SB.\(PCIRoot).I2C" + scope + "." + TPAD + ", DeviceObj)"
                     if CheckSLAVLocation < CRSLocation {
-                        Filehead[4] = "    External(_SB.PCI0.I2C" + scope + "." + TPAD + "." + SLAVName + ", IntObj)"
+                        Filehead[4] = "    External(_SB.\(PCIRoot).I2C" + scope + "." + TPAD + "." + SLAVName + ", IntObj)"
                         if resBuffer == APICNAME && ExAPIC && !Hetero {
-                            Filehead[5] = "    External(_SB.PCI0.I2C" + scope + "." + TPAD + "." + APICNAME + ", IntObj)"
+                            Filehead[5] = "    External(_SB.\(PCIRoot).I2C" + scope + "." + TPAD + "." + APICNAME + ", IntObj)"
                         }
                         if resBuffer == GPIONAME && ExGPIO {
-                            Filehead[6] = "    External(_SB.PCI0.I2C" + scope + "." + TPAD + "." + GPIONAME + ", IntObj)"
+                            Filehead[6] = "    External(_SB.\(PCIRoot).I2C" + scope + "." + TPAD + "." + GPIONAME + ", IntObj)"
                         }
                     }
                     
@@ -990,33 +1020,33 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
                         }
                     }
                     if ExI2CM {
-                        Filehead[25] = "    External(_SB.PCI0.I2C" + scope + ".I2CX, IntObj)"
-                        Filehead[26] = "    External(_SB.PCI0.I2CM, MethodObj)"
-                        Filehead[27] = "    External(_SB.PCI0.I2C" + scope + "." + TPAD + ".BADR, IntObj)"
-                        Filehead[28] = "    External(_SB.PCI0.I2C" + scope + "." + TPAD + ".SPED, IntObj)"
+                        Filehead[25] = "    External(_SB.\(PCIRoot).I2C" + scope + ".I2CX, IntObj)"
+                        Filehead[26] = "    External(_SB.\(PCIRoot).I2CM, MethodObj)"
+                        Filehead[27] = "    External(_SB.\(PCIRoot).I2C" + scope + "." + TPAD + ".BADR, IntObj)"
+                        Filehead[28] = "    External(_SB.\(PCIRoot).I2C" + scope + "." + TPAD + ".SPED, IntObj)"
                     }
                     if ExBADR && ExI2CM == false {
-                        Filehead[29] = "    External(_SB.PCI0.I2C" + scope + "." + TPAD + ".BADR, IntObj)"
+                        Filehead[29] = "    External(_SB.\(PCIRoot).I2C" + scope + "." + TPAD + ".BADR, IntObj)"
                     }
                     if ExADR0 {
-                        Filehead[30] = "    External(_SB.PCI0.I2C" + scope + "." + TPAD + ".ADR0, IntObj)"
+                        Filehead[30] = "    External(_SB.\(PCIRoot).I2C" + scope + "." + TPAD + ".ADR0, IntObj)"
                     }
                     if ExHID2 {
-                        Filehead[31] = "    External(_SB.PCI0.I2C" + scope + "." + TPAD + ".HID2, IntObj)"
+                        Filehead[31] = "    External(_SB.\(PCIRoot).I2C" + scope + "." + TPAD + ".HID2, IntObj)"
                     }
                     if ExTPID {
-                        Filehead[32] = "    External(_SB.PCI0.I2C" + scope + "." + TPAD + ".TPID, IntObj)"
+                        Filehead[32] = "    External(_SB.\(PCIRoot).I2C" + scope + "." + TPAD + ".TPID, IntObj)"
                     }
                     if ExTPDF {
-                        Filehead[33] = "    External(_SB.PCI0.I2C" + scope + "." + TPAD + ".TPDF, IntObj)"
+                        Filehead[33] = "    External(_SB.\(PCIRoot).I2C" + scope + "." + TPAD + ".TPDF, IntObj)"
                     }
                     if ExTPLF {
-                        Filehead[33] += (Filehead[33].isEmpty ? "" : "\n") + "    External(_SB.PCI0.I2C" + scope + "." + TPAD + ".TPLF, IntObj)"
+                        Filehead[33] += (Filehead[33].isEmpty ? "" : "\n") + "    External(_SB.\(PCIRoot).I2C" + scope + "." + TPAD + ".TPLF, IntObj)"
                     }
                     if ExUSTP {
                         Filehead[34] = "    Name (USTP, One)"
                     }
-                    Filehead[35] = "    Scope(_SB.PCI0.I2C" + scope + ")\n    {\n        If (_OSI (\"Darwin\"))\n        {"
+                    Filehead[35] = "    Scope(_SB.\(PCIRoot).I2C" + scope + ")\n    {\n        If (_OSI (\"Darwin\"))\n        {"
                     
                     var fileContent:String = ""
                     for Genindex in 0..<RenameCRS.count {
@@ -1084,12 +1114,15 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
                 }
             }
             RenameLabel.string = "++++++++++++++++++++++++++++++++++++++\n\n"
+            let needsCRSRename = !(ExAPIC == false && ExGPIO == false && APICPIN < 47) && !(InterruptEnabled && ExGPIO && !ExAPIC && HasGNUMInINI)
             if InterruptEnabled || PollingEnabled {
-                RenameLabel.string += "    Add Rename EFI/Clover/config.plist\n"
-                RenameLabel.string += "    Find _CRS:          5F 43 52 53\n"
-                RenameLabel.string += "    Replace XCRS:       58 43 52 53\n"
-                RenameLabel.string += "    Target Bridge \(TPAD): \(HexTPAD)\n\n"
-                if InterruptEnabled && (APICPIN > 47 || (APICPIN == 0 && ExGPIO && ExAPIC)) {
+                if needsCRSRename {
+                    RenameLabel.string += "    Add Rename EFI/Clover/config.plist\n"
+                    RenameLabel.string += "    Find _CRS:          5F 43 52 53\n"
+                    RenameLabel.string += "    Replace XCRS:       58 43 52 53\n"
+                    RenameLabel.string += "    Target Bridge \(TPAD): \(HexTPAD)\n\n"
+                }
+                if InterruptEnabled && GPI0NeedsXSTA && (APICPIN > 47 || (APICPIN == 0 && ExGPIO && ExAPIC)) {
                     RenameLabel.string += "    Add Rename EFI/Clover/config.plist\n"
                     RenameLabel.string += "    Find _STA:          5F 53 54 41\n"
                     RenameLabel.string += "    Replace XSTA:       58 53 54 41\n"
@@ -1105,10 +1138,11 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
                 RenameLabel.string += "    Add Rename EFI/OC/config.plist (ACPI -> Patch)\n"
                 var ocPatches: [ACPIRenamePatch] = []
                 if let dsdtBin = ACPIRename.compileDSLIfNeeded(dslPath: DSDTFile) {
-                    if let pCRS = ACPIRename.generateUniqueRename(dsdtData: dsdtBin, target: "_CRS", replacement: "XCRS", deviceHint: TPAD, acpiBasePath: "\\_SB.PCI0.I2C\(scope).\(TPAD)") {
+                    if needsCRSRename,
+                       let pCRS = ACPIRename.generateUniqueRename(dsdtData: dsdtBin, target: "_CRS", replacement: "XCRS", deviceHint: TPAD, acpiBasePath: "\\_SB.\(PCIRoot).I2C\(scope).\(TPAD)") {
                         ocPatches.append(pCRS)
                     }
-                    if InterruptEnabled && ExGPIO && (APICPIN > 47 || (APICPIN == 0 && ExAPIC)),
+                    if InterruptEnabled && GPI0NeedsXSTA && ExGPIO && (APICPIN > 47 || (APICPIN == 0 && ExAPIC)),
                        let pSTA = ACPIRename.generateUniqueRename(dsdtData: dsdtBin, target: "_STA", replacement: "XSTA", deviceHint: "GPI0") {
                         ocPatches.append(pSTA)
                     }
@@ -1120,7 +1154,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
                         ocPatches.append(pSSCN)
                     }
                 }
-                if ocPatches.isEmpty {
+                if ocPatches.isEmpty && needsCRSRename {
                     let hasAML = (ACPIRename.compileDSLIfNeeded(dslPath: DSDTFile)?.count ?? 0) > 0
                     RenameLabel.string += "    - Note: No unique _CRS method found for \(TPAD) in DSDT (AML loaded: \(hasAML)). Check if \(TPAD) is defined in an external SSDT.\n\n"
                 }
@@ -1182,11 +1216,11 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSTextFieldDelegate {
             }
             CNL_H_SPED[4] = "DefinitionBlock(\"\", \"SSDT\", 2, \"HACK\", \"I2C\(scope)SPED\", 0)"
             CNL_H_SPED[5] = "{"
-            CNL_H_SPED[6] = "    External(_SB.PCI0.I2C" + scope + ", DeviceObj)"
+            CNL_H_SPED[6] = "    External(_SB.\(PCIRoot).I2C" + scope + ", DeviceObj)"
             CNL_H_SPED[7] = "    External(SSD" + scope + ", IntObj)"
             CNL_H_SPED[8] = "    External(SSH" + scope + ", IntObj)"
             CNL_H_SPED[9] = "    External(SSL" + scope + ", IntObj)"
-            CNL_H_SPED[10] = "    Scope(\\_SB.PCI0.I2C\(scope))"
+            CNL_H_SPED[10] = "    Scope(\\_SB.\(PCIRoot).I2C\(scope))"
             CNL_H_SPED[11] = "    {"
             CNL_H_SPED[12] = #"        If (_OSI ("Darwin"))"#
             CNL_H_SPED[13] = "        {"
